@@ -5,15 +5,17 @@ const parts = () => { const L = lesson(), mm = minutes(L, pf.T); return L.p.filt
 const today = () => { const d = new Date(); return `${d.getDate()}/${d.getMonth() + 1}/${d.getFullYear() % 100}`; };
 const leftNow = () => te.run ? Math.round((te.end - Date.now()) / 1000) : te.left;
 const secs = () => $$('#world .sec'), board = () => $('#board');
-function teach() { Object.assign(te, {i: 0, vi: -1, tool: '', run: false, touched: false, notes: false, hist: []}); te.left = parts()[0].m * 60; $('#teach').hidden = false; document.body.style.overflow = 'hidden'; drawTeach(); clearInterval(tick); tick = setInterval(showClock, 250); board().focus(); }
-function leave() { clearInterval(tick); cancelAnimationFrame(anim); te.run = false; $('#teach').hidden = true; document.body.style.overflow = ''; if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); render(); }
-function showClock() { const c = $('#tClock'); if (!c) return; const s = leftNow(), a = Math.abs(s); c.textContent = (s < 0 ? '+' : '') + Math.floor(a / 60) + ':' + String(a % 60).padStart(2, '0'); c.classList.toggle('over', s < 0); }
+const toolOf = () => pf.tool === undefined ? 'pen' : pf.tool;
+const TICON = {"pen": "<path d=\"M4 20l4-1 11-11-3-3L5 16z\"/><path d=\"M14 6l3 3\"/>", "hi": "<path d=\"M9 15l-4 4h5l2-2\"/><path d=\"M8 14l7-9 4 4-9 7z\"/>", "line": "<path d=\"M5 19L19 5\"/>", "rub": "<path d=\"M8 20h12\"/><path d=\"M4 15l9-9 6 6-7 7H8z\"/>", "": "<path d=\"M8 13V5a1.5 1.5 0 013 0v6\"/><path d=\"M11 11V4a1.5 1.5 0 013 0v7\"/><path d=\"M14 11V6a1.5 1.5 0 013 0v7c0 4-2 7-6 7s-5-2-7-5l-1.5-3a1.5 1.5 0 012.5-1.5L8 13\"/>"};
+function teach() { Object.assign(te, {i: 0, vi: -1, tool: toolOf(), w: pf.inkW || 2, full: false, run: false, touched: false, notes: false, hist: []}); te.left = parts()[0].m * 60; $('#teach').hidden = false; document.body.style.overflow = 'hidden'; drawTeach(); clearInterval(tick); tick = setInterval(showClock, 250); board().focus(); }
+function leave() { clearInterval(tick); cancelAnimationFrame(anim); te.run = false; $('#teach').hidden = true; document.body.style.overflow = ''; if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); $('#teach').classList.remove('full'); render(); }
+function showClock() { const c = $('#tClock'); if (!c) return; const s = leftNow(), a = Math.abs(s); c.textContent = (s < 0 ? '+' : '') + Math.floor(a / 60) + ':' + String(a % 60).padStart(2, '0'); const c2 = $('#tClock2'); if (c2) c2.textContent = c.textContent; c.classList.toggle('over', s < 0); }
 function setTimer(i, go) { te.i = i; te.left = parts()[i].m * 60; te.touched = te.run = !!go; te.end = Date.now() + te.left * 1000; sync(); }
 function drawTeach() {
   const L = lesson(), ps = parts(), T = pf.T;
   $('#teach').innerHTML = `<div class="tbar"><button id="tExit">Back to plan</button><nav id="chips" aria-label="Lesson parts">${ps.map((p, i) => `<button data-go="${i}">${fmt(p.n)}</button>`).join('')}</nav><span id="tName"></span><span class="clock" id="tClock" role="timer"></span><button id="tRun"></button><button id="tSwitch" hidden></button><button id="tPlus">+1 min</button><button id="tPdf">PDF</button></div>
   <div id="board" data-d="${design()}" tabindex="0" aria-label="Whiteboard. Drag to move, pinch or use the zoom buttons to zoom."><div id="margin"></div><header id="head" data-d="${design()}"><h1 data-h="t" aria-label="Lesson title"></h1><div data-h="date" aria-label="Date"></div><p><b>We are learning to</b> <span data-h="li" aria-label="Learning intention"></span></p><p><b>I can</b> <span data-h="ic" aria-label="I can statement"></span></p></header><div id="world" class="${pf.wide ? 'wide' : ''}${pf.wk === false ? ' nowk' : ''}"><header><h1 data-h="t" aria-label="Lesson title"></h1><time data-h="date" aria-label="Date"></time></header><div class="li"><p><b>We are learning to</b> <span data-h="li" aria-label="Learning intention"></span></p><p><b>I can</b> <span data-h="ic" aria-label="I can statement"></span></p></div>${ps.map((p, i) => `<section class="sec" data-i="${i}" style="--k:var(--${p.k})"><h2>${fmt(p.n)}</h2>${boardHTML(p, T, L, !p.book && tiers(p).length < 2)}<svg class="ink" aria-hidden="true"></svg></section>`).join('')}</div><aside id="notes" hidden></aside><div id="dmenu" hidden>${[...PASTELS, ...OTHERS].map(k => `<button data-look="${k}" aria-pressed="${k === design()}">${DESIGNS[k][0]}</button>`).join('')}</div><div id="zoom"><button id="tOut" aria-label="Zoom out">−</button><button id="tFit" aria-label="Zoom to page width"></button><button id="tIn" aria-label="Zoom in">+</button></div></div>
-  <div class="tbar tools">${[['pen', 'Pen'], ['hi', 'Highlighter'], ['line', 'Line'], ['rub', 'Eraser']].map(([k, n]) => `<button data-tool="${k}">${n}</button>`).join('')}${INK.map((c, i) => `<button class="dot" data-ink="${c}" style="--c:${c}" aria-label="${['Red', 'Blue', 'Teal', 'Brown'][i]} ink"></button>`).join('')}<button id="tUndo">Undo</button><button id="tClear">Clear</button><button id="tBox">Copy box</button><button id="tAll"></button><span class="sp"></span><button id="tDesign">Design</button><button id="tWk">Grids</button><button id="tWide">Wider text</button><button id="tNotes">Notes</button><button id="tFull">Full screen</button></div>`;
+  <div class="tbar tools"><button class="fo" data-step="-1" aria-label="Previous part">‹</button><span class="clock fo" id="tClock2"></span><button class="fo" data-step="1" aria-label="Next part">›</button><span class="tg" role="group" aria-label="Tools">${[['pen', 'Pen'], ['hi', 'Highlighter'], ['line', 'Line'], ['rub', 'Eraser'], ['', 'Move']].map(([k, n]) => `<button data-tool="${k}" title="${n}"><svg viewBox="0 0 24 24" aria-hidden="true">${TICON[k]}</svg><span>${n}</span></button>`).join('')}</span><span class="tg" role="group" aria-label="Pen size">${[1, 2, 3].map(w => `<button class="wd" data-w="${w}" aria-label="${['Fine', 'Medium', 'Thick'][w - 1]} pen"><i style="--w:${w * 3}px"></i></button>`).join('')}</span>${INK.map((c, i) => `<button class="dot" data-ink="${c}" style="--c:${c}" aria-label="${['Red', 'Blue', 'Teal', 'Brown'][i]} ink"></button>`).join('')}<button id="tUndo">Undo</button><button id="tClear">Clear</button><button id="tBox">Copy box</button><button id="tAll"></button><span class="sp"></span><button id="tDesign">Design</button><button id="tWk">Grids</button><button id="tWide">Wider text</button><button id="tNotes">Notes</button><button id="tFull">Full screen</button></div>`; $('#teach').classList.toggle('full', te.full);
   headFields(); textbookRows(); secs().forEach((s, i) => mount(s, L)); stepper();
   inkOf = {}; ps.forEach((p, i) => { inkOf[i] = (getDoc(inkId(i)) || []).slice(); drawInk(i); });
   boxes = (getDoc('box-' + L.id) || []).map(b => ({...b})); boxes.forEach(showBox);
@@ -61,13 +63,13 @@ function goPart(i) {
   const f = t => { const k = Math.min(1, Math.max(0, (t - t0) / D)), q = 1 - (1 - k) ** 3; te.x = from.x + (to.x - from.x) * q; te.y = from.y + (to.y - from.y) * q; apply(); if (k < 1) anim = requestAnimationFrame(f); }; anim = requestAnimationFrame(f);
 }
 // while a pen tool is on, typing boxes on the board stop being editable, so iPad Scribble cannot take over the Apple Pencil
-function inkMode() { const on = !!te.tool; board().classList.toggle('inking', on); $$('#world [contenteditable], #head [contenteditable]').forEach(el => { if (on) { if (el.dataset.ce === undefined) { el.dataset.ce = el.getAttribute('contenteditable'); el.setAttribute('contenteditable', 'false'); } } else if (el.dataset.ce !== undefined) { el.setAttribute('contenteditable', el.dataset.ce); delete el.dataset.ce; } }); if (on && document.activeElement?.closest?.('#world,#head')) document.activeElement.blur(); }
+function inkMode() { const on = !!te.tool && !!te.penSeen; board().classList.toggle('inking', on); $$('#world [contenteditable], #head [contenteditable]').forEach(el => { if (on) { if (el.dataset.ce === undefined) { el.dataset.ce = el.getAttribute('contenteditable'); el.setAttribute('contenteditable', 'false'); } } else if (el.dataset.ce !== undefined) { el.setAttribute('contenteditable', el.dataset.ce); delete el.dataset.ce; } }); if (on && document.activeElement?.closest?.('#world,#head')) document.activeElement.blur(); }
 function sync() { inkMode();
   const ps = parts(), v = ps[te.vi] || ps[0], t = ps[te.i];
   $$('#chips button').forEach((b, i) => { const on = i === te.vi; if (on && b.getAttribute('aria-current') !== 'true') { const n = b.parentElement; n.scrollLeft = b.offsetLeft - n.offsetLeft - 60; } b.setAttribute('aria-current', on); });
   $('#tName').textContent = te.vi === te.i ? '' : t.n; $('#tRun').textContent = te.run ? 'Pause' : te.touched ? 'Resume' : 'Start timer';
   const sw = $('#tSwitch'); sw.hidden = te.vi === te.i; sw.textContent = `Time “${v.n}”`;
-  $$('[data-tool]').forEach(b => b.setAttribute('aria-pressed', b.dataset.tool === te.tool)); $$('[data-ink]').forEach(b => b.setAttribute('aria-pressed', b.dataset.ink === te.color));
+  $$('[data-tool]').forEach(b => b.setAttribute('aria-pressed', b.dataset.tool === te.tool)); $$('[data-ink]').forEach(b => b.setAttribute('aria-pressed', b.dataset.ink === te.color)); $$('[data-w]').forEach(b => b.setAttribute('aria-pressed', +b.dataset.w === te.w)); $('#tFull').textContent = te.full ? 'Exit full screen' : 'Full screen';
   board().classList.toggle('draw', !!te.tool); $('#tWide').setAttribute('aria-pressed', !!pf.wide); $('#tWk').setAttribute('aria-pressed', pf.wk !== false); $('#tNotes').setAttribute('aria-pressed', te.notes);
   const qs = $$('.q', secs()[te.vi]), st = $$('.ex li.hid', secs()[te.vi]), shut = st.length || qs.some(q => q.getAttribute('aria-expanded') !== 'true'); $('#tAll').textContent = shut || !qs.length ? 'Show answers' : 'Hide answers'; $('#tAll').disabled = !qs.length && !st.length;
   const n = $('#notes'); n.hidden = !te.notes; if (te.notes) n.innerHTML = `<h3>${fmt(v.n)}</h3>${list(v.d, pf.T)}<p class="small" style="margin-top:8px">These show on the projector while open. Student adjustments stay on the plan page.</p>`;
@@ -75,18 +77,18 @@ function sync() { inkMode();
 }
 
 /* ink: each stroke belongs to the part it was drawn beside, and can run off in any direction */
-function drawInk(i) { const s = $('.ink', secs()[i]); if (s) s.innerHTML = inkOf[i].map(k => { let d = ''; for (let j = 0; j < k.p.length; j += 2) d += `${(k.p[j] * U).toFixed(1)},${(k.p[j + 1] * U).toFixed(1)} `; return `<polyline points="${d}" fill="none" stroke="var(--i${Math.max(0, INK.indexOf(k.c))})" stroke-width="${k.h ? 26 : 4.5}" stroke-opacity="${k.h ? .32 : 1}" stroke-linecap="round" stroke-linejoin="round"/>`; }).join(''); }
+function drawInk(i) { const s = $('.ink', secs()[i]); if (s) s.innerHTML = inkOf[i].map(k => { let d = ''; for (let j = 0; j < k.p.length; j += 2) d += `${(k.p[j] * U).toFixed(1)},${(k.p[j + 1] * U).toFixed(1)} `; const q = k.p.map(v => +(v * U).toFixed(1)); if (q.length > 6) { d = `M${q[0]} ${q[1]}`; for (let j = 2; j < q.length - 2; j += 2) d += `Q${q[j]} ${q[j + 1]} ${((q[j] + q[j + 2]) / 2).toFixed(1)} ${((q[j + 1] + q[j + 3]) / 2).toFixed(1)}`; d += `L${q.at(-2)} ${q.at(-1)}`; } else d = 'M' + d.trim().split(' ').map(x => x.replace(',', ' ')).join('L'); return `<path d="${d}" fill="none" stroke="var(--i${Math.max(0, INK.indexOf(k.c))})" stroke-width="${k.h ? 26 : [3, 4.5, 7][(k.w || 2) - 1]}" stroke-opacity="${k.h ? .32 : 1}" stroke-linecap="round" stroke-linejoin="round"/>`; }).join(''); }
 const worldAt = e => { const r = board().getBoundingClientRect(); return [(e.clientX - r.left - te.x) / te.s, (e.clientY - r.top - te.y) / te.s]; };
 const secAt = wy => { let v = 0; secs().forEach((e, i) => { if (e.offsetTop <= wy) v = i; }); return v; };
 const inSec = (i, wx, wy) => { const e = secs()[i]; return [Math.round((wx - e.offsetLeft) / U), Math.round((wy - e.offsetTop) / U)]; };
 function rub(wx, wy) { const hit = []; secs().forEach((_, i) => { const [x, y] = inSec(i, wx, wy), n = inkOf[i].length; if (!n) return; inkOf[i] = inkOf[i].filter(k => { for (let a = 0; a < k.p.length; a += 2) { const b = Math.min(a + 2, k.p.length - 2), dx = k.p[b] - k.p[a], dy = k.p[b + 1] - k.p[a + 1], t = Math.max(0, Math.min(1, ((x - k.p[a]) * dx + (y - k.p[a + 1]) * dy) / (dx * dx + dy * dy || 1))); if (Math.hypot(k.p[a] + t * dx - x, k.p[a + 1] + t * dy - y) < 16 / te.s) return false; } return true; }); if (inkOf[i].length !== n) { drawInk(i); hit.push(i); } }); return hit; }
 function pointers() {
-  const b = board(), P = new Map(), kind = new Map(); let mode = '', cur, si, last, pinch, dirty = new Set(), moved = false;
+  const b = board(), P = new Map(), kind = new Map(); let mode = '', cur, si, tap = null, last, pinch, dirty = new Set(), moved = false;
   const reset = () => { if (mode === 'ink' && cur) saveInk(si); if (dirty.size) { dirty.forEach(saveInk); dirty.clear(); } P.clear(); kind.clear(); cur = null; mode = ''; b.classList.remove('grab'); };
   const two = () => { const [p, q] = [...P.values()], r = b.getBoundingClientRect(); return {d: Math.hypot(p[0] - q[0], p[1] - q[1]) || 1, x: (p[0] + q[0]) / 2 - r.left, y: (p[1] + q[1]) / 2 - r.top}; };
   b.addEventListener('pointerdown', e => {
-    const pen = e.pointerType === 'pen'; if (pen) te.penSeen = true;
-    if (e.target.closest(pen && te.tool ? '#notes,#zoom,#dmenu,.mybox .ct,.bx' : '#notes,#zoom,#dmenu,#head,input,textarea,[contenteditable]:not([contenteditable=false]),.mybox')) return; moved = false; cancelAnimationFrame(anim);
+    const pen = e.pointerType === 'pen'; if (pen && !te.penSeen) { te.penSeen = true; inkMode(); }
+    if (e.target.closest(te.tool ? (pen ? '#notes,#zoom,#dmenu,.mybox .ct,.bx' : '#notes,#zoom,#dmenu,.mybox .ct,.bx,input,select,textarea,[contenteditable]:not([contenteditable=false])') : '#notes,#zoom,#dmenu,#head,input,textarea,[contenteditable]:not([contenteditable=false]),.mybox')) return; moved = false; cancelAnimationFrame(anim);
     // a new first contact means any pointer we still hold was lost by the browser (iPad sometimes skips pointerup)
     if (e.isPrimary && [...kind.values()].includes(e.pointerType)) reset();
     // palm rejection: the Apple Pencil wins over any hand resting on the screen
@@ -95,9 +97,9 @@ function pointers() {
     P.set(e.pointerId, [e.clientX, e.clientY]); kind.set(e.pointerId, e.pointerType);
     if (P.size === 2) { if (mode === 'ink' && cur) { inkOf[si].pop(); te.hist.pop(); drawInk(si); } cur = null; mode = 'pinch'; pinch = two(); moved = true; P.forEach((_, id) => { try { b.setPointerCapture(id); } catch {} }); return; }
     if (P.size > 2) return; last = [e.clientX, e.clientY];
-    if (te.tool && e.button !== 1 && !(e.pointerType === 'touch' && te.penSeen)) { e.preventDefault(); try { b.setPointerCapture(e.pointerId); } catch {} const [wx, wy] = worldAt(e);
+    if (te.tool && e.button !== 1 && !(e.pointerType === 'touch' && te.penSeen)) { tap = e.target.closest('button,a,summary,label,[role=button],input,select'); if (!tap) { e.preventDefault(); try { b.setPointerCapture(e.pointerId); } catch {} } else if (pen) e.preventDefault(); const [wx, wy] = worldAt(e);
       if (te.tool === 'rub') { mode = 'rub'; rub(wx, wy).forEach(i => dirty.add(i)); return; }
-      mode = 'ink'; si = secAt(wy); const a = inSec(si, wx, wy); cur = {c: te.color, p: [...a, ...a]}; if (te.tool === 'hi') cur.h = 1; inkOf[si].push(cur); te.hist.push(si); drawInk(si); }
+      mode = 'ink'; si = secAt(wy); const a = inSec(si, wx, wy); cur = {c: te.color, w: te.w, p: [...a, ...a]}; if (te.tool === 'hi') cur.h = 1; inkOf[si].push(cur); te.hist.push(si); drawInk(si); }
     else mode = 'press';
   });
   b.addEventListener('pointermove', e => {
@@ -110,10 +112,16 @@ function pointers() {
     if (mode !== 'ink' || !cur) return; const [x, y] = inSec(si, wx, wy);
     if (te.tool === 'line') { let X = x, Y = y; const ax = x - cur.p[0], ay = y - cur.p[1]; if (Math.abs(ay) < Math.abs(ax) * .06) Y = cur.p[1]; else if (Math.abs(ax) < Math.abs(ay) * .06) X = cur.p[0]; cur.p.splice(2, 2, X, Y); }
     else for (const c of (e.getCoalescedEvents?.() || []).concat(e)) { const [cx, cy] = inSec(si, ...worldAt(c)); if (Math.hypot(cx - cur.p.at(-2), cy - cur.p.at(-1)) > 2) cur.p.push(cx, cy); }
-    if (cur.p.length > 6) moved = true; drawInk(si);
+    if (cur.p.length > 6) { moved = true; if (tap) { try { b.setPointerCapture(e.pointerId); } catch {} tap = null; } } drawInk(si);
   });
-  const up = e => { kind.delete(e.pointerId); if (!P.delete(e.pointerId)) return; b.classList.remove('grab'); if (mode === 'ink' && cur) saveInk(si); if (dirty.size) { dirty.forEach(saveInk); dirty.clear(); } cur = null; mode = P.size ? 'wait' : ''; };
+  const up = e => { kind.delete(e.pointerId); if (!P.delete(e.pointerId)) return; b.classList.remove('grab'); if (mode === 'ink' && cur && tap && cur.p.length <= 6) { inkOf[si].pop(); te.hist.pop(); drawInk(si); cur = null; if (e.pointerType === 'pen' && e.type === 'pointerup') tap.click(); } tap = null; if (mode === 'ink' && cur) saveInk(si); if (dirty.size) { dirty.forEach(saveInk); dirty.clear(); } cur = null; mode = P.size ? 'wait' : ''; };
   b.addEventListener('pointerup', up); b.addEventListener('pointercancel', up); b.addEventListener('lostpointercapture', e => { if (P.has(e.pointerId) && mode !== 'press') up(e); });
+  // stop the browser selecting text, showing a callout or starting Scribble when the Pencil touches the page
+  const editing = t => t.closest?.('input,textarea,select,[contenteditable]:not([contenteditable=false])') && true;
+  b.addEventListener('selectstart', e => { if (!editing(e.target)) e.preventDefault(); });
+  b.addEventListener('contextmenu', e => { if (te.tool && !editing(e.target)) e.preventDefault(); });
+  b.addEventListener('touchstart', e => { if (te.tool && [...e.changedTouches].some(t => t.touchType === 'stylus') && !e.target.closest('#notes,#zoom,#dmenu,.mybox .ct,.bx')) e.preventDefault(); }, {passive: false});
+  b.addEventListener('touchmove', e => { if (te.tool && [...e.touches].some(t => t.touchType === 'stylus')) e.preventDefault(); }, {passive: false});
   addEventListener('blur', reset); document.addEventListener('visibilitychange', () => { if (document.hidden) reset(); });
   b.addEventListener('click', e => { if (moved) { e.stopPropagation(); e.preventDefault(); moved = false; } }, true);
   b.addEventListener('wheel', e => { if (e.target.closest('#notes')) return; e.preventDefault(); cancelAnimationFrame(anim); const r = b.getBoundingClientRect(), u = e.deltaMode ? 30 : 1; if (e.ctrlKey || e.metaKey) zoom(Math.exp(-Math.max(-60, Math.min(60, e.deltaY * u)) * .01), e.clientX - r.left, e.clientY - r.top); else { te.x -= (e.shiftKey && !e.deltaX ? e.deltaY : e.deltaX) * u; te.y -= (e.shiftKey && !e.deltaX ? 0 : e.deltaY) * u; apply(); } }, {passive: false});
@@ -137,14 +145,16 @@ $('#teach').addEventListener('click', e => { const b = e.target.closest('button'
   if (b.id !== 'tDesign') $('#dmenu').hidden = true;
   if (d.look) { setDesign(d.look); const i = te.vi; setLook(d.look); $$('#dmenu button').forEach(x => x.setAttribute('aria-pressed', x === b)); apply(); goPart(i); return; }
   if (d.go) return goPart(+d.go);
-  if (d.tool) { te.tool = te.tool === d.tool ? '' : d.tool; return sync(); }
+  if (d.tool !== undefined) { te.tool = d.tool; pf.tool = d.tool; savePrefs(); getSelection()?.removeAllRanges(); return sync(); }
+  if (d.w) { te.w = +d.w; pf.inkW = te.w; savePrefs(); if (!te.tool || te.tool === 'rub') te.tool = 'pen'; return sync(); }
+  if (d.step) return goPart(Math.max(0, Math.min(parts().length - 1, te.vi + +d.step)));
   if (d.ink) { te.color = d.ink; if (!te.tool || te.tool === 'rub') te.tool = 'pen'; return sync(); }
   if (b.matches('.q')) return sync();
   if (b.matches('.tStep')) { const h = $$('li.hid', b.parentElement); h[0]?.classList.remove('hid'); if (h.length < 2) b.style.visibility = 'hidden'; return sync(); }
   ({tExit: leave, tPdf: () => askPDF(true), tBox: addBox, tIn: () => zoom(1.2), tOut: () => zoom(1 / 1.2), tFit: () => { const i = te.vi; te.s = fitScale(); te.x = (board().clientWidth - WW * te.s) / 2; apply(); goPart(i); },
     tRun: () => { if (te.run) { te.left = leftNow(); te.run = false; } else { te.end = Date.now() + te.left * 1000; te.run = te.touched = true; } sync(); },
     tSwitch: () => setTimer(te.vi, true), tPlus: () => { te.left += 60; te.end += 60000; te.touched = true; sync(); },
-    tFull: () => { const p = document.fullscreenElement ? document.exitFullscreen() : $('#teach').requestFullscreen?.(); if (p) p.catch(() => toast('Full screen is blocked here. Open the notebook in its own tab.')); else toast('Full screen is not available on this device.'); },
+    tFull: () => setFull(!te.full),
     tUndo: () => { const i = te.hist.length ? te.hist.pop() : te.vi; if (inkOf[i].pop()) { drawInk(i); saveInk(i); } },
     tClear: () => twice(b, () => { Object.keys(inkOf).forEach(i => { if (inkOf[i].length) { inkOf[i] = []; drawInk(i); saveInk(i); } }); te.hist = []; }),
     tAll: () => { const s = secs()[te.vi], qs = $$('.q', s), st = $$('li.hid', s), open = st.length || qs.some(q => q.getAttribute('aria-expanded') !== 'true'); st.forEach(x => x.classList.remove('hid')); $$('.tStep', s).forEach(x => x.style.visibility = 'hidden'); qs.forEach(q => q.setAttribute('aria-expanded', !!open)); sync(); },
@@ -153,8 +163,13 @@ $('#teach').addEventListener('click', e => { const b = e.target.closest('button'
     tDesign: () => { const m = $('#dmenu'); m.hidden = !m.hidden; },
     tNotes: () => { te.notes = !te.notes; sync(); }})[b.id]?.();
 });
-document.addEventListener('keydown', e => { if ($('#teach').hidden || $('#pdfd')?.open || e.target.matches('input,[contenteditable]')) return; const pan = (x, y) => { te.x += x; te.y += y; apply(); }, k = {ArrowDown: () => pan(0, -90), ArrowUp: () => pan(0, 90), ArrowLeft: () => pan(90, 0), ArrowRight: () => pan(-90, 0), PageDown: () => goPart(te.vi + 1), PageUp: () => goPart(Math.max(0, te.vi - 1)), Home: () => goPart(0), '+': () => zoom(1.2), '=': () => zoom(1.2), '-': () => zoom(1 / 1.2)}[e.key]; if (k && !e.ctrlKey && !e.metaKey) { e.preventDefault(); k(); } else if (e.key === 'Escape' && !document.fullscreenElement) leave(); });
+document.addEventListener('keydown', e => { if ($('#teach').hidden || $('#pdfd')?.open || e.target.matches('input,[contenteditable]')) return; const pan = (x, y) => { te.x += x; te.y += y; apply(); }, k = {ArrowDown: () => pan(0, -90), ArrowUp: () => pan(0, 90), ArrowLeft: () => pan(90, 0), ArrowRight: () => pan(-90, 0), PageDown: () => goPart(te.vi + 1), PageUp: () => goPart(Math.max(0, te.vi - 1)), Home: () => goPart(0), '+': () => zoom(1.2), '=': () => zoom(1.2), '-': () => zoom(1 / 1.2)}[e.key]; if (k && !e.ctrlKey && !e.metaKey) { e.preventDefault(); k(); } else if (e.key === 'Escape' && te.full && !document.fullscreenElement) setFull(false); else if (e.key === 'Escape' && !document.fullscreenElement) leave(); });
 addEventListener('resize', () => { if (!$('#teach').hidden) apply(); });
+// full screen: the browser's own when it allows it, otherwise the board fills the window with a small floating toolbar
+function setFull(on) { const i = te.vi; te.full = on; $('#teach').classList.toggle('full', on);
+  if (on && !document.fullscreenElement) $('#teach').requestFullscreen?.()?.catch(() => {}); else if (!on && document.fullscreenElement) document.exitFullscreen().catch(() => {});
+  sync(); setTimeout(() => { te.s = fitScale(); te.x = Math.max(0, (board().clientWidth - WW * te.s) / 2); apply(); goPart(Math.max(0, i)); }, 120); }
+document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && te.full && !$('#teach').hidden) setFull(false); });
 
 $('#main').addEventListener('change', e => { if (e.target.id === 'shd') { pf.sheet = e.target.value; savePrefs(); toast('Worksheet design changed for every lesson.'); } });
 /* ---------- Word downloads ---------- */
