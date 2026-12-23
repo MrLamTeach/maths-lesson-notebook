@@ -49,7 +49,7 @@ async function boardPDF(o) {
     };
     [...W.children].forEach(walk);
     var H = Math.max(...S.filter((_, i) => o.keep.includes(i)).map(s => s.offsetTop + s.offsetHeight + px(s.style.marginBottom)));
-    var strokes = !o.ink ? [] : o.keep.flatMap(i => inkOf[i].map(k => { const p = []; for (let j = 0; j < k.p.length; j += 2) p.push([k.p[j] * U + S[i].offsetLeft, k.p[j + 1] * U + S[i].offsetTop]); return {p, h: k.h, c: ctxColor(k.c)}; }));
+    var strokes = !o.ink ? [] : o.keep.flatMap(i => inkOf[i].map(k => { const p = []; for (let j = 0; j < k.p.length; j += 2) p.push([k.p[j] * U + S[i].offsetLeft, k.p[j + 1] * U + S[i].offsetTop]); return {p, h: k.h, w: k.w, c: ctxColor(k.c)}; }));
   } finally { undo.reverse().forEach(f => f()); apply(); sync(); }
   strokes.forEach(k => { const y = k.p.map(p => p[1]), a = Math.min(...y), b = Math.max(...y); if (b - a < 500) atoms.push([a - 4, b + 4]); H = Math.max(H, Math.min(b + 30, H + 600)); });
   await Promise.all(svgs.map(s => new Promise(ok => { const im = new Image(); im.onload = () => { s.im = im; ok(); }; im.onerror = ok; im.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(s.x); })));
@@ -71,7 +71,7 @@ async function boardPDF(o) {
       else { g.fillStyle = p.c; const [x, y, w, h] = [[r.x, r.y, r.w, p.w], [r.x + r.w - p.w, r.y, p.w, r.h], [r.x, r.y + r.h - p.w, r.w, p.w], [r.x, r.y, p.w, r.h]][p.i]; g.fillRect(x, y, w, h); } }
     svgs.forEach(s => s.im && on(s.r.y, s.r.h) && g.drawImage(s.im, s.r.x, s.r.y, s.r.w, s.r.h));
     g.textBaseline = 'alphabetic'; const mine = words.filter(w => on(w.top, w.size)); for (const w of mine) { g.font = w.font; g.fillStyle = w.c; if ('letterSpacing' in g) g.letterSpacing = w.ls === 'normal' ? '0px' : w.ls; g.fillText(w.t, w.x, w.y); }
-    g.lineCap = g.lineJoin = 'round'; for (const s of strokes) { g.strokeStyle = s.c; g.globalAlpha = s.h ? .32 : 1; g.lineWidth = s.h ? 26 : 4.5; g.beginPath(); s.p.forEach((p, i) => i ? g.lineTo(...p) : g.moveTo(...p)); g.stroke(); } g.globalAlpha = 1; g.restore();
+    g.lineCap = g.lineJoin = 'round'; for (const s of strokes) { g.strokeStyle = s.c; g.globalAlpha = s.h ? .32 : 1; g.lineWidth = s.h ? 26 : [3, 4.5, 7][(s.w || 2) - 1]; g.beginPath(); s.p.forEach((p, i) => i ? g.lineTo(...p) : g.moveTo(...p)); g.stroke(); } g.globalAlpha = 1; g.restore();
     g.fillStyle = ink; g.globalAlpha = .7; g.font = '22px Inter,Arial,sans-serif'; g.fillText('Lam’s Education', 60, PY - 30); const t = `Page ${n + 1} of ${cuts.length - 1}`; g.fillText(t, PX - 60 - g.measureText(t).width, PY - 30); g.globalAlpha = 1;
     const jpg = await new Promise(r => cv.toBlob(r, 'image/jpeg', .9)); pages.push({jpg: new Uint8Array(await jpg.arrayBuffer()), PX, PY, text: mine.map(w => ({t: w.t, x: (w.x - x0) * k, y: (w.y - a) * k + (n ? M : 20), s: w.size * k, w: w.w * k}))}); cv.width = 0;
   }
