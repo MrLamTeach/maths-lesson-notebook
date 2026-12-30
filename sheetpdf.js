@@ -1,61 +1,110 @@
 /* The scaffolded worksheet as a PDF, in the classic design. Same content and order as the Word worksheet in sheet.js.
    Each section is laid out on A4 pages here, painted with html2canvas, and written by writePDF in pdf.js with a hidden text layer so the words can be searched and read aloud. */
+/* maths is typeset with LaTeX through KaTeX */
+let kxLib; const loadKX = () => kxLib ||= new Promise((ok, no) => { if (window.katex) return ok(); const b = 'https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/', l = document.createElement('link'); l.rel = 'stylesheet'; l.href = b + 'katex.min.css'; document.head.append(l); const s = document.createElement('script'); s.src = b + 'katex.min.js'; s.onload = () => Promise.all(['KaTeX_Main', 'KaTeX_Math', 'KaTeX_Size1'].map(f => document.fonts.load(`16px ${f}`))).then(ok, ok); s.onerror = () => { kxLib = null; no(new Error('load')); }; document.head.append(s); });
 let h2cLib; const loadH2C = () => h2cLib ||= new Promise((ok, no) => { if (window.html2canvas) return ok(); const s = document.createElement('script'); s.src = 'https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js'; s.onload = ok; s.onerror = () => { h2cLib = null; no(new Error('load')); }; document.head.append(s); });
 
 const sheetPDF = (() => {
 const PW = 794, PH = 1123, SCALE = 2.4; // A4 at 96 px per inch, painted at about 230 dpi
 const hw = t => String(t).split(/\s+/).filter(Boolean).map(w => `<span class="w">${esc(w)}</span>`).join('');
-const P = (s, c) => `<p${c ? ` class="${c}"` : ''}>${fmt(s)}</p>`;
-const red = (a, ans) => ans && a ? `<p class="an">${fmt(a)}</p>` : '';
+const P = (s, c, ans) => `<p${c ? ` class="${c}"` : ''}>${window.sheetTeX ? sheetTeX(s, ans) : fmt(s)}</p>`;
 const ruled = n => `<div class="rl">${'<i></i>'.repeat(n)}</div>`;
 const chunk = (a, n, wideLast) => Array.from({length: Math.ceil(a.length / n)}, (_, i) => { const r = a.slice(i * n, i * n + n); if (wideLast && r.length === 1) return r; while (r.length < n) r.push(''); return r; });
 const b64 = u => { let s = ''; for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000)); return btoa(s); };
 // diagrams print a quarter larger than in Word, so their labels are about 11 point
 const fig = (f, w, o) => { const W = o.big ? 300 : Math.round(w * 1.25); return `<img class="fg" alt="" width="${W}" height="${Math.round(W * 104 / 168)}" src="data:image/png;base64,${b64(sheetFig(f, '#fff', true))}">`; };
 
-// the sections, in the same order as the Word worksheet
+// "Complete the table" questions become a table of values with boxes to fill in
+const TROW = /^x = (-?[\d.]+): y = (.*)$/;
+function valueTable(lines, m, ct, tx) {
+  const rows = lines.map(x => x.match(TROW)); if (rows.filter(Boolean).length < 3) return null;
+  const xs = [], ys = []; rows.forEach(r => { if (!r) return; xs.push(r[1]); const k = r[2].lastIndexOf(' = '); ys.push(k >= 0 ? r[2].slice(k + 3) : r[2]); });
+  const plain = y => y.replace(/[\uE001\uE002]/g, ''), cell = y => m === 'ans' ? y : m === 'full' ? plain(y) : m === 'partly' && ct.n++ % 2 === 0 ? plain(y) : '';
+  return {xs, ys, rest: lines.filter((_, i) => !rows[i]), html: `<table class="vt"><tr><th><i class="m">x</i></th>${xs.map(x => `<td>${tx(x)}</td>`).join('')}</tr><tr><th><i class="m">y</i></th>${ys.map(y => `<td>${tx(cell(y))}</td>`).join('')}</tr></table>`};
+}
+const num = y => { const f = String(y).replace(/[\uE001\uE002\s]/g, '').replace('−', '-').match(/^(-?)\{?(-?[\d.]+)(?:\/([\d.]+)\})?$/); return f ? (f[1] ? -1 : 1) * f[2] / (f[3] || 1) : NaN; };
+// blank axes for plotting a table; the teacher copy shows the points and the line in red
+function axesPic(xs, ys, ans, curve) {
+  const X = xs.map(Number), Y = ys.map(num), ok = Y.every(isFinite), lo = Math.min(0, ...Y.filter(isFinite)), hi = Math.max(1, ...Y.filter(isFinite));
+  const st = [1, 2, 5, 10, 20, 25, 50, 100].find(k => (hi - lo) / k <= 10) || 100, y0 = Math.floor(lo / st) * st, y1 = Math.ceil(hi / st) * st + st, x0 = Math.min(...X) - 1, x1 = Math.max(...X) + 1;
+  const W = 520, H = 360, z = 2, c = document.createElement('canvas'), g = c.getContext('2d'); c.width = W * z; c.height = H * z; g.scale(z, z); g.fillStyle = '#fff'; g.fillRect(0, 0, W, H);
+  const L = 44, R = 16, T = 14, B = 32, px = x => L + (x - x0) / (x1 - x0) * (W - L - R), py = y => T + (y1 - y) / (y1 - y0) * (H - T - B);
+  g.strokeStyle = '#cfd5de'; g.lineWidth = 1; for (let x = x0; x <= x1; x++) { g.beginPath(); g.moveTo(px(x), T); g.lineTo(px(x), H - B); g.stroke(); } for (let y = y0; y <= y1; y += st) { g.beginPath(); g.moveTo(L, py(y)); g.lineTo(W - R, py(y)); g.stroke(); }
+  g.strokeStyle = '#111'; g.lineWidth = 1.6; const ax = px(0), ay = py(0); g.beginPath(); g.moveTo(L, ay); g.lineTo(W - R, ay); g.moveTo(ax, H - B); g.lineTo(ax, T); g.stroke();
+  g.fillStyle = '#111'; g.font = '13px Arial'; g.textAlign = 'center'; g.textBaseline = 'top'; for (let x = x0; x <= x1; x++) if (x) g.fillText(String(x).replace('-', '−'), px(x), ay + 5);
+  g.textAlign = 'right'; g.textBaseline = 'middle'; for (let y = y0; y <= y1; y += st) if (y) g.fillText(String(y).replace('-', '−'), ax - 6, py(y));
+  g.font = 'italic 15px Georgia'; g.textAlign = 'left'; g.fillText('x', W - R - 10, ay - 12); g.fillText('y', ax + 8, T + 6);
+  if (ans && ok) { g.strokeStyle = g.fillStyle = '#c8321f'; g.lineWidth = 2; g.beginPath(); if (curve) { const a = Y[X.indexOf(1)]; for (let x = x0 + .3; x <= x1 - .3; x += .05) { const y = Math.pow(a, x); if (y > y1) break; x === x0 + .3 ? g.moveTo(px(x), py(y)) : g.lineTo(px(x), py(y)); } } else X.forEach((x, i) => i ? g.lineTo(px(x), py(Y[i])) : g.moveTo(px(x), py(Y[i]))); g.stroke(); X.forEach((x, i) => { g.beginPath(); g.arc(px(x), py(Y[i]), 3.5, 0, 7); g.fill(); }); }
+  return `<img class="ax" alt="Axes for plotting" width="${W}" height="${H}" src="${c.toDataURL('image/png')}">`;
+}
+const ticks = items => `<ul class="tk">${items.map(t => `<li><span class="tb"></span><span>${t}</span></li>`).join('')}</ul>`;
+
+// the sections. Worked example, guided example, check your understanding and on your own are always there; the activities around them change from lesson to lesson
 function sections(L, ans, o) {
-  const X = sheetParts, e = ENTRY[L.id], T = pf.T, part = id => L.p.find(p => p.id === id) || {}, S = [], sec = (t, cols, rows) => rows.length && S.push({t, cols, rows});
-  // 1 fill in the blank, with the word bank
+  const X = sheetParts, e = ENTRY[L.id], T = pf.T, part = id => L.p.find(p => p.id === id) || {}, S = [], sec = (t, cols, rows, note) => rows.length && S.push({t, cols, rows, note});
+  const tx = s => sheetTeX(s, ans), P = (s, c) => `<p${c ? ` class="${c}"` : ''}>${tx(s)}</p>`, red = a => ans && a ? `<p class="an">${tx(a)}</p>` : '';
+  const roll = hsh(L.id + ' worksheet'), box = a => `<span class="lt">${ans ? `<b>${a}</b>` : ''}</span>`, AB = i => String.fromCharCode(65 + i);
+  // key ideas, with the key words picked out
   const key = lines(part('b').o, 99);
   if (e && X.EXTRA[e.c] && key.length) { const i = key.findIndex(x => x.startsWith('= ')); key.splice(i < 0 ? key.length : i, 0, ...X.EXTRA[e.c].split('. ')); }
-  if (key.length) {
-    const c = X.cloze(key, L.id), form = key.filter(x => x.startsWith('= ')).map(x => x.slice(2));
-    if (c.n > 1 || form.length) {
-      let h = c.out.map(s => P(ans ? s : s.replace(/\uE001([^\uE002]*)\uE002/g, (_, a) => '\uE003'.repeat(a.length + 3)), 'cz')).join('');
-      if (form.length) h += `<div class="form"><p class="lab">${form.length > 1 ? 'Formulas to use' : 'Formula to use'}</p>${form.map(x => P(x)).join('')}</div>`;
-      if (c.n > 1) h += `<div class="bank"><p class="bh"><span class="lab">Word bank</span><span>Not every word is used</span></p><div class="words">${c.bank.map(w => `<span>${esc(w)}</span>`).join('')}</div></div>`;
-      sec(c.n > 1 ? 'Fill in the blank' : 'Key idea', [1], [{c: [h]}]);
-    }
+  const cz = key.length ? X.cloze(key, L.id) : {n: 0, out: [], bank: []}, form = key.filter(x => x.startsWith('= ')).map(x => x.slice(2));
+  const formHTML = form.length ? `<div class="form"><p class="lab">${form.length > 1 ? 'Formulas to use' : 'Formula to use'}</p>${form.map(x => P(x)).join('')}</div>` : '';
+  // the words that were left out, each with the first sentence that uses it
+  const kw = []; cz.out.forEach(s => [...s.matchAll(/(\w)\uE001([^\uE002]*)\uE002/g)].forEach(m => { const w = m[1] + m[2]; if (kw.length < 6 && !kw.some(k => k.w === w)) kw.push({w, s: s.replace(m[0], '\uE003'.repeat(w.length + 3)).replace(/[\uE001\uE002]/g, '')}); }));
+  // 1 a key word activity: fill in the blank, or match the key words to their sentences
+  if (cz.n > 1 && kw.length >= 3 && roll % 2) {
+    const ord = mixUp(kw.map((_, i) => i), L.id + 'kw');
+    sec('Match the key words', [.3, .7], [{c: [ord.map((k, n) => `<p class="mw">${box(AB(k))}<b>${esc(kw[k].w)}</b></p>`).join(''), kw.map((k, i) => P(`**${AB(i)}** ${k.s}`, 'cz')).join('') + formHTML]}], 'Write the letter of the sentence that each word completes.');
+  } else if (cz.n > 1 || form.length) {
+    let h = cz.out.map(s => P(ans ? s : s.replace(/\uE001([^\uE002]*)\uE002/g, (_, a) => '\uE003'.repeat(a.length + 3)), 'cz')).join('') + formHTML;
+    if (cz.n > 1) h += `<div class="bank"><p class="bh"><span class="lab">Word bank</span><span>Not every word is used</span></p><div class="words">${[...new Set(cz.bank)].map(w => `<span>${esc(w)}</span>`).join('')}</div></div>`;
+    sec(cz.n > 1 ? 'Fill in the blank' : 'Key idea', [1], [{c: [h]}]);
   }
-  // words and meanings, when the lesson has them
   sec('Key words', [.3, .7], lines(L.v, 99).map(qa).map(([a, b]) => ({c: [P(`**${a}**`), P(b)]})));
   // 2 the example taught in the lesson
   const ex = lines(part('c').s, 99);
   if (ex.length) { const why = ex.slice(1).map(x => qa(x)[1]).filter(Boolean);
     sec('Worked example', [.56, .44], [{span: 1, c: [P(ex[0], 'q')]}, {c: ['<p class="lab">Working</p>' + ex.slice(1).map(x => P(qa(x)[0])).join(''), '<p class="lab">Why</p>' + (why.length ? why.map(x => P(x)).join('') : P('In your own words, say what each step does:') + (ans ? '' : ruled(2)))]}]); }
   // 3 guided example, then practice with less help in each row
-  const fr = e && FRAMES[e.c];
+  const fr = e && FRAMES[e.c]; let Sx = null, firstTable = null;
   if (fr) {
-    const Sx = fr[0].map(x => fr[1](...x)), full = Sx[0], used = x => { const y = x.filter(z => /\uE001/.test(z)); return y.length ? y : x; };
+    Sx = fr[0].map(x => fr[1](...x)); const full = Sx[0], used = x => { const y = x.filter(z => /\uE001/.test(z)); return y.length ? y : x; };
     const longest = Math.max(...Sx.flatMap(x => used(x[1]).map(y => y.replace(/[\uE001\uE002{}*^]/g, '').length + 2))), n = o.big ? 1 : longest > 39 || o.wide ? 2 : 3;
-    const lead = P(X.autoF(X.tidyF(full[0])), 'q') + full[1].map(x => P(X.autoF(X.showStep(x, 'full')))).join('');
+    const steps = (ls, m, ct) => { const t = valueTable(ls, m, ct, tx); return t ? t.html + t.rest.map((x, j, l) => P(X.autoF(X.showStep(x, m, ct, j === l.length - 1)), m === 'start' ? 'st' : '')).join('') : ls.map((x, j, l) => P(X.autoF(X.showStep(x, m, ct, j === l.length - 1)), m === 'start' ? 'st' : '')).join(''); };
+    const lead = P(X.autoF(X.tidyF(full[0])), 'q') + steps(full[1], 'full', {n: 0});
     sec('Guided example', full[2] ? (o.big ? [.46, .54] : [.36, .64]) : [1], [{c: full[2] ? [fig(full[2], 185, o), lead] : [lead]}]);
     const qs = Sx.slice(1, 1 + (n === 2 ? 8 : 9)), modes = n === 2 ? ['partly', 'partly', 'blank', 'blank', 'blank', 'blank', 'start', 'start'] : ['partly', 'partly', 'partly', 'blank', 'blank', 'blank', 'start', 'start', 'start'];
     const cells = qs.map((q, i) => { const ct = {n: i % 2}, m = ans ? 'ans' : qs.length < 8 ? (i < qs.length / 3 ? 'partly' : i < qs.length * 2 / 3 ? 'blank' : 'start') : modes[i];
-      return P(`**${i + 1}.** ${X.autoF(X.tidyF(q[0]))}`, 'qn') + (q[2] ? fig(q[2], n === 3 ? 150 : 168, o) : '') + used(q[1]).map((x, j, l) => P(X.autoF(X.showStep(x, m, ct, j === l.length - 1)), m === 'start' ? 'st' : '')).join(''); });
+      if (!firstTable && valueTable(q[1], 'ans', {n: 0}, tx)) firstTable = {q: X.tidyF(q[0]), ls: q[1], i};
+      return P(`**${i + 1}.** ${X.autoF(X.tidyF(q[0]))}`, 'qn') + (q[2] ? fig(q[2], n === 3 ? 150 : 168, o) : '') + steps(used(q[1]), m, ct); });
     sec('Check your understanding', Array(n).fill(1 / n), chunk(cells, n).map(c => ({c})));
   }
-  // 4 on your own, with squared paper for working
+  // 4 a quick check: true or false, or match each question to its answer
+  const tf = (actData(L, 'truths') || []).flat().slice(0, 4), mt = actData(L, 'match'), mts = (mt?.s || []).slice(0, 6);
+  if (tf.length >= 4 && (roll >>> 1) % 2 || mts.length < 4) {
+    if (tf.length >= 4) sec('True or false', o.big ? [1] : [.5, .5], [...chunk(tf.map((x, i) => P(`**${i + 1}.** ${x.q}`, 'qn') + P(`Answer: ${x.a}`) + `<p class="tfc"><span${ans && !x.lie ? ' class="on"' : ''}>True</span><span${ans && x.lie ? ' class="on"' : ''}>False</span></p>` + (ans && x.lie ? red(`It should be ${x.right}`) : '')), o.big ? 1 : 2).map(c => ({c}))], 'Work out each answer. Circle true or false. If it is false, write the right answer.');
+  } else {
+    const ord = mixUp(mts.map((_, i) => i), L.id + 'qa');
+    sec('Match the question to the answer', [.62, .38], [{c: [mts.map((x, i) => `<div class="mq">${box(AB(ord.indexOf(i)))}${P(`**${i + 1}.** ${x.q}`)}</div>`).join(''), ord.map((k, j) => P(`**${AB(j)}** ${mts[k].a}`)).join('')]}], 'Work out each one, then write the letter of its answer in the box.');
+  }
+  // 5 on your own, with squared paper for working
   const own = [...tiers(part('d')).flatMap(([k]) => lines(part('d')[k], T)), ...lines(part('e').q1, T), ...lines(part('e').q2, T)].map(qa), m = o.big ? 1 : o.wide ? 2 : 3;
-  sec('On your own', Array(m).fill(1 / m), chunk(own.map(([q, a], i) => P(`**${i + 1}.** ${q}`, 'qn') + red(a, ans)), m, 1).map(c => ({c, span: c.length === 1 && m > 1, work: ans ? 0 : o.big ? 150 : c.length === 1 ? 60 : fr ? 80 : 110})));
-  sec('Textbook questions', [.5, .5], chunk(lines(part('h').q2, 99).map(qa).map(([q, a]) => P(q) + red(a, ans)), 2).map(c => ({c, work: ans ? 0 : 90})));
+  sec('On your own', Array(m).fill(1 / m), chunk(own.map(([q, a], i) => P(`**${i + 1}.** ${q}`, 'qn') + red(a)), m, 1).map(c => ({c, span: c.length === 1 && m > 1, work: ans ? 0 : o.big ? 150 : c.length === 1 ? 60 : fr ? 80 : 110})));
+  // 6 a drawing or literacy task
+  const words = [...new Set(kw.map(k => k.w))].slice(0, 4), li = L.li.replace(/^(\*?)([A-Z])/, (_, s, c) => s + c.toLowerCase()).replace(/^\*+|\*+$/g, '');
+  const figQ = Sx && Sx.slice(1).reverse().find(q => q[2]), kinds = [...(firstTable ? ['graph'] : figQ ? ['draw'] : []), 'frayer', 'explain'], pick = firstTable ? 'graph' : kinds[(roll >>> 2) % kinds.length];
+  if (pick === 'graph') { const t = valueTable(firstTable.ls, 'ans', {n: 0}, tx), show = valueTable(firstTable.ls, ans ? 'ans' : 'blank', {n: 0}, tx), curve = /\^x/.test(firstTable.q);
+    sec('Draw the graph', [.36, .64], [{c: [P(`Copy your table from question ${firstTable.i + 1}, then draw the graph of ${firstTable.q.replace(/^Complete the table for /, '')}`) + show.html + ticks(['Plot each point from the table', curve ? 'Join the points with a smooth curve' : 'Join the points with a ruler', 'Label the graph with its equation', ...(curve ? ['Draw the asymptote <i class="m">y</i> = 0 as a dashed line'] : [])]), axesPic(t.xs, t.ys, ans, curve)]}]); }
+  else if (pick === 'draw') sec('Draw it', [.42, .58], [{c: [P('**Draw a diagram for this question, then answer it.**') + P(X.autoF(X.tidyF(figQ[0]))) + ticks(['Draw the shape with a ruler', 'Label each length or angle you are given', 'Mark what you need to find with ?', 'Show your working and the answer']), ans ? fig(figQ[2], 168, o) + red(X.showStep(figQ[1].at(-1), 'ans', {n: 0})) : '<div class="work" style="--h:250px"></div>']}]);
+  else if (pick === 'frayer') { const f = actData(L, 'frayer'); if (f) sec('Frayer model', [.5, .5], [...chunk(f.b.map(([t, ask, a]) => `<p class="lab">${esc(t)}</p><p class="sm">${esc(ask)}</p>` + (ans ? a.filter(Boolean).map(x => red(x)).join('') : '')), 2).map(c => ({c, work: ans ? 0 : 70}))], `Fill in each box for: **${f.term}**`); }
+  else sec('Explain it', [1], [{c: [P(`Explain to a friend how to ${li}.`) + (words.length ? P(`Use these words: **${words.join(', ')}**`) : '') + ['First,', 'Next,', 'Then,', 'This works because'].map((st, i) => `<p class="frame"><b>${st}</b>${ans && ex[i + 1] ? ` <span class="an">${tx(qa(ex[i + 1])[0])}</span>` : ''}</p>` + (ans ? '' : ruled(i === 3 ? 2 : 1))).join('')]}]);
+  sec('Textbook questions', [.5, .5], chunk(lines(part('h').q2, 99).map(qa).map(([q, a]) => P(q) + red(a)), 2).map(c => ({c, work: ans ? 0 : 90})));
   // parts the teacher added
   L.p.filter(p => !'abcdefgh'.includes(p.id) && p.k !== 'start' && !p.act).forEach(p => { const q = tiers(p).flatMap(([k]) => lines(p[k], T)).map(qa);
-    sec(p.n, [1], [...(p.o ? [{c: [lines(p.o, T).map(x => P(x.replace(/^= /, ''))).join('')]}] : []), ...q.map(([s, a]) => ({c: [P(s) + red(a, ans)], work: ans ? 0 : 80}))]); });
-  // 5 extension
+    sec(p.n, [1], [...(p.o ? [{c: [lines(p.o, T).map(x => P(x.replace(/^= /, ''))).join('')]}] : []), ...q.map(([s, a]) => ({c: [P(s) + red(a)], work: ans ? 0 : 80}))]); });
+  // extension
   const hard = lines(part('e').q3, 99).map(qa), f = part('f'), bad = lines(f.o, 99)[0], fix = qa(lines(f.q2, 99)[0] || '')[1];
-  sec('Extension questions (optional)', [1], [...hard.map(([q, a]) => ({c: [P(q, 'q') + (ans ? red(a, ans) : ruled(3))]})), ...(bad ? [{c: ['<p class="lab">Find the mistake</p>' + P(bad) + (ans ? red(fix, ans) : P('What went wrong?') + ruled(1) + P('The correct working is:') + ruled(2))]}] : [])]);
+  sec('Extension questions (optional)', [1], [...hard.map(([q, a]) => ({c: [P(q, 'q') + (ans ? red(a) : ruled(3))]})), ...(bad ? [{c: ['<p class="lab">Find the mistake</p>' + P(bad) + (ans ? red(fix) : P('What went wrong?') + ruled(1) + P('The correct working is:') + ruled(2))]}] : [])]);
   const more = e && part('h').book ? P(`**More practice:** ${refList(e).map(x => `CambridgeMATHS ${BOOKNAME[x.b]}, ${x.s}, page ${x.r[0]}`).join('; ')}`, 'more') : '';
   return {S, more};
 }
@@ -93,7 +142,7 @@ function layout(L, ans, o) {
   const fits = () => body.scrollHeight <= body.clientHeight + 1, el = h => { const t = document.createElement('div'); t.innerHTML = h; const x = t.firstElementChild; mark(x, ans); return x; };
   const intro = el(`<div class="li">${P(`**We are learning to** ${L.li.replace(/^(\*?)([A-Z])/, (_, s, c) => s + c.toLowerCase())}`)}${icanOf(L) ? P(`**I can** ${icanOf(L)}`) : ''}</div>`); body.append(intro);
   S.forEach((s, k) => {
-    const head = cont => el(`<h2 class="sh"><b>${k + 1}</b><span class="t">${hw(s.t)}</span>${cont ? '<span>continued</span>' : ''}</h2>`);
+    const head = cont => el(`<div class="shw"><h2 class="sh"><b>${k + 1}</b><span class="t">${hw(s.t)}</span>${cont ? '<span>continued</span>' : ''}</h2>${s.note && !cont ? `<p class="note">${sheetTeX(s.note, ans)}</p>` : ''}</div>`);
     const row = r => el(`<div class="sr${r.span ? ' sp' : ''}" style="grid-template-columns:${r.span ? '1fr' : s.cols.map(c => c + 'fr').join(' ')}">${(r.span ? r.c.slice(0, 1) : r.c).map(c => `<div class="sc">${c}${r.work && c ? `<div class="work" style="--h:${r.work}px"></div>` : ''}</div>`).join('')}</div>`);
     let h = head(false); body.append(h);
     s.rows.forEach((r, i) => {
@@ -121,7 +170,7 @@ function words(p) {
 // html2canvas lays the page out again in a copy of the document, so the hand-lettered font has to be added there too
 let tf; const titleIn = async doc => { tf ||= Uint8Array.from(atob(TITLE_FONT), c => c.charCodeAt(0)).buffer; const F = doc.defaultView.FontFace || FontFace, f = new F('Lam Title', tf.slice(0)); await f.load(); doc.fonts.add(f); await doc.fonts.ready; };
 return async function sheetPDF(L, ans, o) {
-  await Promise.all([loadH2C(), sheetFont(), document.fonts?.ready]);
+  await Promise.all([loadH2C(), loadKX(), sheetFont(), document.fonts?.ready]);
   const {host, all} = layout(L, ans, o);
   try {
     const pages = [];
