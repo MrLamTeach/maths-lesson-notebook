@@ -10,7 +10,8 @@ const red = (a, ans) => ans && a ? `<p class="an">${fmt(a)}</p>` : '';
 const ruled = n => `<div class="rl">${'<i></i>'.repeat(n)}</div>`;
 const chunk = (a, n, wideLast) => Array.from({length: Math.ceil(a.length / n)}, (_, i) => { const r = a.slice(i * n, i * n + n); if (wideLast && r.length === 1) return r; while (r.length < n) r.push(''); return r; });
 const b64 = u => { let s = ''; for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000)); return btoa(s); };
-const fig = (f, w, o) => { const W = o.big ? 250 : w; return `<img class="fg" alt="" width="${W}" height="${Math.round(W * 104 / 168)}" src="data:image/png;base64,${b64(sheetFig(f, '#fff', true))}">`; };
+// diagrams print a quarter larger than in Word, so their labels are about 11 point
+const fig = (f, w, o) => { const W = o.big ? 300 : Math.round(w * 1.25); return `<img class="fg" alt="" width="${W}" height="${Math.round(W * 104 / 168)}" src="data:image/png;base64,${b64(sheetFig(f, '#fff', true))}">`; };
 
 // the sections, in the same order as the Word worksheet
 function sections(L, ans, o) {
