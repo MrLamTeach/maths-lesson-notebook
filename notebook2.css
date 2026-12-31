@@ -133,3 +133,5 @@ button.q.aonly.exall.exall.exall{margin-top:1em!important;border:1px solid var(-
 .wsh .mw{display:flex;align-items:center;margin:0 0 10px}.wsh .mq{display:flex;align-items:flex-start;margin:0 0 10px}.wsh .mq p{margin:4px 0 0}
 .wsh .tfc{display:flex;gap:12px;margin:6px 0 0}.wsh .tfc span{border:1px solid #111;border-radius:14px;padding:2px 14px;font-size:14px}.wsh .tfc .on{border:2px solid #c8321f;color:#c8321f;font-weight:700}
 .wsh .frame{margin:10px 0 0}.wsh .sm{font-size:15px;color:#333}.wsh .ax{display:block;width:100%;height:auto}
+.wsh .gr{display:flex;align-items:baseline;gap:10px;margin:0 0 8px;padding-bottom:6px;border-bottom:1px solid #d4d4d4}.wsh .gr b{font:400 18px/1 "Lam Title",Arial,sans-serif;background:#111;color:#fff;padding:4px 10px 3px}.wsh .gr>span{font-size:14px;color:#333}
+.wsh .big .gr b{font-size:24px}.wsh .big .gr>span{font-size:20px}

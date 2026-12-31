@@ -55,11 +55,11 @@ function latex(T, ans, st = {red: false}, small = false) {
       case 'mc': if (st.red) { o += '}}'; st.red = false; } break;
       case 'bl': o += `\\rule[-0.15em]{${small ? 1.4 : Math.min(6, Math.max(1.6, t.v * .5))}em}{0.04em}`; break;
       case 'num': o += t.v; if (nx?.k === 'space' && T[i + 2]?.k === 'num' && /^\d{3}(\.\d+)?$/.test(T[i + 2].v)) { o += '\\,'; i++; } break;
-      case 'var': o += GREEK[t.v] || t.v; break;
+      case 'var': o += GREEK[t.v] ? GREEK[t.v] + ' ' : t.v; break;
       case 'unit': o += `\\,\\mathrm{${t.v}}`; break;
       case 'fn': o += `\\${t.v}`; if (nx?.k === 'sub') { o += `_{${nx.v}}`; i++; } o += ' '; break;
-      case 'op': o += OPS[t.v]; break;
-      case 'sym': o += t.v === '$' ? '\\$' : PIECE[t.v]; break;
+      case 'op': o += OPS[t.v] + (OPS[t.v][0] === '\\' ? ' ' : ''); break;
+      case 'sym': o += (t.v === '$' ? '\\$' : PIECE[t.v]) + ' '; break;
       case 'pow': o += `^{${conv(t.v, ans, st, true)}}`; break;
       case 'sub': o += `_{${t.v}}`; break;
       case 'frac': o += `\\frac{${conv(t.v[0], ans, st, true)}}{${conv(t.v[1], ans, st, true)}}`; break;
