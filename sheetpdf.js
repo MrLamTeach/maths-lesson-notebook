@@ -71,12 +71,9 @@ function sections(L, ans, o, K) {
     Sx = fr[0].map(x => fr[1](...x)); const full = Sx[0], used = x => { const y = x.filter(z => /\uE001/.test(z)); return y.length ? y : x; };
     const longest = Math.max(...Sx.flatMap(x => used(x[1]).map(y => y.replace(/[\uE001\uE002{}*^]/g, '').length + 2))), n = o.big ? 1 : longest > 39 || o.wide ? 2 : 3;
     const steps = (ls, m, ct) => { const t = valueTable(ls, m, ct, tx); return t ? t.html + t.rest.map((x, j, l) => P(X.autoF(X.showStep(x, m, ct, j === l.length - 1)), m === 'start' ? 'st' : '')).join('') : ls.map((x, j, l) => P(X.autoF(X.showStep(x, m, ct, j === l.length - 1)), m === 'start' ? 'st' : '')).join(''); };
-    // guided examples with the help taken away one step at a time: I do, we do, pair do, you do
-    const GR = [['I do', 'Watch and copy', 'full'], ['We do', 'Finish it together', 'partly'], ['Pair do', 'Work it out with a partner', 'blank'], ['You do', 'Try it on your own', 'start']];
-    const grCells = Sx.slice(0, 4).map((q, i) => { const m = i === 0 ? 'full' : ans ? 'ans' : GR[i][2];
-      return `<p class="gr"><b>${hw(GR[i][0])}</b><span>${GR[i][1]}</span></p>` + P(X.autoF(X.tidyF(q[0])), 'q') + (q[2] ? fig(q[2], 168, o) : '') + steps(i ? used(q[1]) : q[1], m, {n: i % 2}); });
-    sec('Guided examples', o.big ? [1] : [.5, .5], chunk(grCells, o.big ? 1 : 2).map(c => ({c})));
-    const qs = Sx.slice(4, 4 + Math.min(K.check, n === 2 ? 8 : 9)), modes = n === 2 ? ['partly', 'partly', 'blank', 'blank', 'blank', 'blank', 'start', 'start'] : ['partly', 'partly', 'partly', 'blank', 'blank', 'blank', 'start', 'start', 'start'];
+    const lead = P(X.autoF(X.tidyF(full[0])), 'q') + steps(full[1], 'full', {n: 0});
+    sec('Guided example', full[2] ? (o.big ? [.46, .54] : [.36, .64]) : [1], [{c: full[2] ? [fig(full[2], 185, o), lead] : [lead]}]);
+    const qs = Sx.slice(1, 1 + Math.min(K.check, n === 2 ? 8 : 9)), modes = n === 2 ? ['partly', 'partly', 'blank', 'blank', 'blank', 'blank', 'start', 'start'] : ['partly', 'partly', 'partly', 'blank', 'blank', 'blank', 'start', 'start', 'start'];
     const cells = qs.map((q, i) => { const ct = {n: i % 2}, m = ans ? 'ans' : qs.length < 8 ? (i < qs.length / 3 ? 'partly' : i < qs.length * 2 / 3 ? 'blank' : 'start') : modes[i];
       if (!firstTable && valueTable(q[1], 'ans', {n: 0}, tx)) firstTable = {q: X.tidyF(q[0]), ls: q[1], i};
       return P(`**${i + 1}.** ${X.autoF(X.tidyF(q[0]))}`, 'qn') + (q[2] ? fig(q[2], n === 3 ? 150 : 168, o) : '') + steps(used(q[1]), m, ct); });

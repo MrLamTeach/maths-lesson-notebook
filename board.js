@@ -190,7 +190,7 @@ $('#teach').addEventListener('click', e => { const b = e.target.closest('button'
     tFull: () => setFull(!te.full), tCalc: () => toggleCalc(),
     tUndo: () => { const i = te.hist.length ? te.hist.pop() : te.vi; if (inkOf[i].pop()) { drawInk(i); saveInk(i); } },
     tClear: () => twice(b, () => { Object.keys(inkOf).forEach(i => { if (inkOf[i].length) { inkOf[i] = []; drawInk(i); saveInk(i); } }); te.hist = []; }),
-    tAll: () => { const s = secs()[te.vi], qs = $$('.q', s), st = $$('li.hid', s), open = st.length || qs.some(q => q.getAttribute('aria-expanded') !== 'true'); st.forEach(x => x.classList.remove('hid')); $$('.tStep', s).forEach(x => x.style.visibility = 'hidden'); qs.forEach(q => q.setAttribute('aria-expanded', !!open)); sync(); },
+    tAll: () => { const s = secs()[te.vi], qs = $$('.q, .gs', s), st = $$('li.hid', s), open = st.length || qs.some(q => q.getAttribute('aria-expanded') !== 'true'); st.forEach(x => x.classList.remove('hid')); $$('.tStep', s).forEach(x => x.style.visibility = 'hidden'); qs.forEach(q => q.setAttribute('aria-expanded', !!open)); sync(); },
     tWk: () => { pf.wk = pf.wk === false; $('#world').classList.toggle('nowk', !pf.wk); savePrefs(); const i = te.vi; apply(); goPart(i); sync(); },
     tWide: () => { pf.wide = !pf.wide; $('#world').classList.toggle('wide', pf.wide); savePrefs(); apply(); sync(); },
     tDesign: () => { const m = $('#dmenu'); m.hidden = !m.hidden; },
