@@ -65,8 +65,12 @@ function upcoming(cid) { const td = iso(new Date()); return sortRows([...rowsOf(
 /* ---------- NESA syllabus drop-down in the sidebar ---------- */
 function sylBody() {
   const f = (ui.sylq || '').toLowerCase().trim(), all = Object.values(ENTRY);
-  const out = Object.entries(SYL).map(([k, st]) => { const it = st.items.map((x, i) => [x, i]).filter(([x]) => !f || x.join(' ').toLowerCase().includes(f)); if (!it.length) return '';
-    return `<p class="syst">${esc(st.name)} <small>${esc(st.sub)}</small></p>${it.map(([x, i]) => { const key = k + ':' + i, open = ui.sfa === key, have = all.filter(l => BANKS[l.c]?.code === x[1]); return `<button class="sfa" data-sfa="${key}" aria-expanded="${open}"><span>${esc(x[0])}<small>${esc(x[1])}${have.length ? ` · ${have.length} lesson${have.length > 1 ? 's' : ''}` : ''}</small></span><i aria-hidden="true">${open ? '−' : '+'}</i></button>${open ? `<div class="sfd"><p>${esc(x[2])}</p><button class="snew" data-snew="${key}">+ Plan a new lesson</button>${have.map(l => `<button data-id="${esc(l.id)}">Year ${l.y}: ${fmt(nameOf(l.id))}</button>`).join('')}</div>` : ''}`; }).join('')}`; }).join('');
+  const out = [7, 8, 9, 10].map(y => {
+    const groups = (y < 9 ? ['s4'] : ['s5', 'p5']).map(k => [k, SYL[k].items.map((x, i) => [x, i]).filter(([x]) => !f || x.join(' ').toLowerCase().includes(f)).map(p => [...p, all.some(l => l.y === y && BANKS[l.c]?.code === p[0][1])]).sort((a, b) => b[2] - a[2])]).filter(g => g[1].length);
+    if (!groups.length) return '';
+    const open = f ? true : ui.syy === y, n = all.filter(l => l.y === y).length;
+    return `<button class="syy" data-syy="${y}" aria-expanded="${open}"><span>Year ${y}<small>${y < 9 ? 'Stage 4' : 'Stage 5'} · ${n} lessons</small></span><i aria-hidden="true">${open ? '−' : '+'}</i></button>${open ? `<div class="syyd">${groups.map(([k, it]) => `${k === 'p5' ? `<p class="syst">${esc(SYL[k].name)} <small>${esc(SYL[k].sub)}</small></p>` : ''}${it.map(([x, i]) => { const key = `${y}:${k}:${i}`, op = ui.sfa === key, have = all.filter(l => l.y === y && BANKS[l.c]?.code === x[1]); return `<button class="sfa${have.length ? '' : ' none'}" data-sfa="${key}" aria-expanded="${op}"><span>${esc(x[0])}<small>${esc(x[1])}${have.length ? ` · ${have.length} lesson${have.length > 1 ? 's' : ''}` : ''}</small></span><i aria-hidden="true">${op ? '−' : '+'}</i></button>${op ? `<div class="sfd"><p>${esc(x[2])}</p><button class="snew" data-snew="${k}:${i}">+ Plan a new lesson</button>${have.map(l => `<button data-id="${esc(l.id)}">${fmt(nameOf(l.id))}</button>`).join('') || '<p>No ready lessons for this year yet.</p>'}</div>` : ''}`; }).join('')}`).join('')}</div>` : ''}`;
+  }).join('');
   return out || '<p class="status">Nothing matches that search.</p>';
 }
 const sylHTML = () => `<button class="tp sylt" data-syl aria-expanded="${!!ui.syl}"><span>NESA syllabus and new lesson</span><small aria-hidden="true">${ui.syl ? '▴' : '▾'}</small></button>${ui.syl ? `<div class="syd"><input id="sylq" type="search" placeholder="Search focus area or code" aria-label="Search the syllabus" value="${esc(ui.sylq || '')}"><div id="sylb">${sylBody()}</div><p class="small syn">Codes follow the NESA Mathematics K–10 Syllabus (2022).</p></div>` : ''}`;
@@ -82,9 +86,10 @@ side = function () {
   $('#side').scrollTop = keepY;
 };
 $('#side').addEventListener('click', e => {
-  const b = e.target.closest('[data-hub],[data-syl],[data-sfa],[data-snew]'); if (!b) return; e.stopPropagation(); const d = b.dataset;
+  const b = e.target.closest('[data-hub],[data-syl],[data-syy],[data-sfa],[data-snew]'); if (!b) return; e.stopPropagation(); const d = b.dataset;
   if (d.hub) return go(d.hub);
-  if ('syl' in d) { ui.syl = !ui.syl; return side(); }
+  if ('syl' in d) { ui.syl = !ui.syl; if (ui.syl && !ui.syy) ui.syy = 0; return side(); }
+  if (d.syy) { const y = +d.syy; ui.syy = ui.syy === y ? 0 : y; ui.sfa = ''; side(); return $(`#side [data-syy="${y}"]`)?.scrollIntoView({block: 'nearest'}); }
   if (d.sfa) { ui.sfa = ui.sfa === d.sfa ? '' : d.sfa; side(); return $(`#side [data-sfa="${d.sfa}"]`)?.scrollIntoView({block: 'nearest'}); }
   if (d.snew) { const [st, i] = d.snew.split(':'), l = blank(newId(), st, +i); put(l.id, l); ui.id = l.id; ui.view = 'plan'; ui.edit = true; closeMenu(); render(); scrollTo(0, 0); toast('New lesson started from the syllabus. Fill in each part, then close the editor.'); }
 }, true);

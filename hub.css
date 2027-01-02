@@ -128,3 +128,8 @@ button.hst{min-height:36px}.hst.s2,.hst.s3{border-color:var(--blue);color:var(--
 #side .sfd{padding:4px 0 8px 12px}#side .sfd p{font-size:13px;opacity:.8;padding:0 18px 4px 18px}
 #side .sfd button{font-size:14px;padding:6px 18px}#side .snew{font-weight:600}
 #side .syn{padding:8px 18px 0;font-size:12px;opacity:.7}
+#side .syy{display:flex;justify-content:space-between;gap:10px;align-items:center;font-weight:600;padding:9px 18px;border-top:1px solid #ffffff26}
+#side .syy small{display:block;font-size:12px;font-weight:400;opacity:.75}#side .syy i{font-style:normal;opacity:.8}
+#side .syy[aria-expanded=true]{background:#ffffff1a}
+#side .syyd{padding:2px 0 6px 10px}
+#side .sfa.none{opacity:.6}
