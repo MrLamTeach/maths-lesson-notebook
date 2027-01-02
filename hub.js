@@ -7,6 +7,8 @@ const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'];
 const PAL = [['#f8d7de', '#8f2743'], ['#d6e4fa', '#24508f'], ['#d5eedc', '#276640'], ['#f8e6c2', '#7d520c'], ['#e4dbf6', '#553891'], ['#f7dccb', '#8b421d']];
 // [term, Monday of week 1, first day for students, last day for students], NSW public schools, Eastern division, 2027
 const TERMS0 = [[1, '2027-01-25', '2027-02-03', '2027-04-09'], [2, '2027-04-26', '2027-04-29', '2027-07-02'], [3, '2027-07-19', '2027-07-20', '2027-09-24'], [4, '2027-10-11', '2027-10-11', '2027-12-17']];
+// NSW public holidays that fall on school days in 2027 term time: Good Friday, Easter Monday, King's Birthday
+const PH = ['2027-03-26', '2027-03-29', '2027-06-14'];
 const STEPS = ['Planned', 'Paper written', 'Printed', 'Sat', 'Marked', 'Returned'];
 const WEEK = 6048e5;
 const D = s => { const [y, m, d] = String(s).split('-').map(Number); return new Date(y, (m || 1) - 1, d || 1); };
@@ -123,13 +125,14 @@ const printHTML = (pw, short, only) => { const L = printList(pw, only); if (!pw)
 const PAGES = {};
 PAGES.day = () => {
   const h = hub(), now = new Date(), w = when(), dow = (now.getDay() + 6) % 7, pw = planWeek(), todayOn = w.term && w.on && dow < 5;
-  if (!h.classes.length) return page('My day', termLabel(), bandHTML(w) + noClasses() + resHTML());
+  if (!h.classes.length) return page('My day', '', bandHTML(w, countdowns(w)) + noClasses() + resHTML());
   let back = null;
   if (!todayOn) { let d = w.term ? new Date(day0(now).getTime() + 864e5) : w.next ? D(w.next[2]) : null; if (d && w.term) { for (let i = 0; i < 14; i++) { const x = when(d); if (x.term && x.on && (d.getDay() + 6) % 7 < 5) break; d = new Date(d.getTime() + 864e5); } } if (d) { const x = when(d); back = {d, dow: (d.getDay() + 6) % 7, ab: x.ab || (w.next ? abOf(firstWeek(w.next)) : 'A'), first: !w.term}; } }
   const show = todayOn ? dayPlan(dow, w.ab) : back ? dayPlan(back.dow, back.ab) : [];
   const soon = h.exams.filter(x => daysTo(x.d) >= 0).sort((a, b) => D(a.d) - D(b.d)).slice(0, 4);
   const L = printList(pw), tot = L.reduce((s, x) => s + x.n, 0), nClass = show.filter(x => x.c).length;
-  page('My day', '', `${bandHTML(w, [[nClass, todayOn ? 'lessons today' : 'lessons on day one'], [tot, 'copies to print this week'], [soon[0] ? Math.max(0, daysTo(soon[0].d)) : '–', soon[0] ? 'days to ' + plain(soon[0].name) : 'no assessments set']])}
+  const cd = countdowns(w), teachL = show.filter(x => x.c);
+  page('My day', '', `${bandHTML(w, [...cd, [tot, 'copies to print this week'], [soon[0] ? Math.max(0, daysTo(soon[0].d)) : '–', soon[0] ? 'days till ' + plain(soon[0].name) : 'no assessments set']], teachL.length ? `<div class="bl"><p>${todayOn ? 'Teaching today' : back?.first ? 'Teaching on your first day back' : 'Teaching next school day'} · ${teachL.length} lesson${teachL.length > 1 ? 's' : ''}</p><ul>${teachL.map(x => `<li><time>${x.p[1]}</time>${chip(x.c)} ${x.r ? `<button class="lk in" data-open="${esc(x.r.l || '')}">${fmt(rowName(x.r))}</button>${x.r.done ? ' <span class="tk2">✓</span>' : ''}` : '<span class="muted">Nothing planned</span>'}</li>`).join('')}</ul></div>` : '')}
   <div class="g2"><section class="card"><div class="ch"><h2>${todayOn ? 'Today’s lessons' : back ? `${back.first ? 'First day back' : 'Next school day'} · ${back.d.toLocaleDateString('en-AU', {weekday: 'long', day: 'numeric', month: 'long'})}` : 'Today'}</h2><button class="lk" data-hx="goto" data-a="tt">Timetable</button></div>
   ${show.length && nClass ? `<ol class="les">${show.map(x => x.brk ? `<li class="brk"><time>${x.p[1]}</time><span>${esc(x.p[0])}</span></li>` : x.c ? `<li><time>${x.p[1]}<small>${x.p[2]}</small></time><div><p>${chip(x.c)} <small>${esc(x.p[0])}</small></p>${x.r ? `<p class="hlt"><button class="lk" data-open="${esc(x.r.l || '')}" ${x.r.l ? '' : 'disabled'}>${fmt(rowName(x.r))}</button></p><p class="la">${x.r.l ? `<button class="hsm go" data-hx="teach" data-a="${x.r.l}">Teach</button>` : ''}${wsBtns(x.r.l)}<span class="cp">${copiesOf(x.c)} copies</span>${x.r.done ? '<span class="tk2">✓ Taught</span>' : `<button class="hsm" data-hx="done" data-c="${x.c.id}" data-r="${x.r.id}">Mark taught</button>`}</p>` : `<p class="muted">Nothing planned. <button class="lk in" data-hx="plan" data-a="${x.c.id}">Plan this class</button></p>`}</div></li>` : `<li class="free"><time>${x.p[1]}</time><span>${esc(x.p[0])} · Free</span></li>`).join('')}</ol>` : `<p class="muted">${todayOn ? 'No classes on your timetable today.' : 'No classes today.'} ${nClass ? '' : '<button class="lk in" data-hx="goto" data-a="tt">Set up your timetable</button>'}</p>`}</section>
   <div class="col"><section class="card"><h2>To do</h2><ul class="todo">${h.tasks.map(t => `<li${t.done ? ' class="dn"' : ''}><input type="checkbox" data-hk="task" data-a="${t.id}" aria-label="Done: ${esc(t.t)}" ${t.done ? 'checked' : ''}><span>${esc(t.t)}</span><button class="hdel" data-hx="deltask" data-a="${t.id}" aria-label="Remove task">×</button></li>`).join('')}</ul><form class="add" data-hf="task"><input name="t" placeholder="Add a task" aria-label="Add a task" autocomplete="off"><button class="go" aria-label="Add task">+</button></form>${h.tasks.some(t => t.done) ? '<button class="lk" data-hx="cleartasks">Clear finished tasks</button>' : ''}</section>
@@ -139,7 +142,14 @@ PAGES.day = () => {
   <section class="card"><div class="ch"><h2>Coverage</h2><button class="lk" data-hx="goto" data-a="cover">Details</button></div>${h.classes.map(c => { const v = cover(c); return `<div class="cvb"><p>${chip(c)} <span>${v.done} of ${v.all.length} outcomes</span></p><div class="tr"><i style="width:${v.all.length ? Math.round(100 * v.done / v.all.length) : 0}%"></i></div></div>`; }).join('')}</section></div>
   ${resHTML()}`);
 };
-const bandHTML = (w, stats) => { const n = new Date(); return `<section class="band"><div><p class="hclk" id="hClock">${n.toLocaleTimeString('en-AU', {hour: 'numeric', minute: '2-digit'})}</p><p class="date">${n.toLocaleDateString('en-AU', {weekday: 'long', day: 'numeric', month: 'long', year: 'numeric'})}</p><p class="term">${esc(termLabel())}</p></div>${stats ? `<dl>${stats.map(([v, k]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>` : ''}</section>`; };
+/* days till school and days till the holidays; in term time, school days left this term */
+function countdowns(w) {
+  const h = hub(), t = day0(new Date());
+  if (w.term) { const tr = h.terms.find(x => x[0] === w.term); let n = 0; for (const d = new Date(t), end = D(tr[3]); d <= end; d.setDate(d.getDate() + 1)) if (d.getDay() % 6 && !PH.includes(iso(d))) n++; const nx = h.terms.find(x => x[0] === w.term + 1); return [[Math.max(0, daysTo(tr[3]) + 1), 'days till the holidays'], [n, `school days left in Term ${w.term}`], ...(w.on ? [] : [[daysTo(tr[2]), 'days till students start']])]; }
+  if (w.next) return [[daysTo(w.next[2]), `days till school (Term ${w.next[0]})`], [daysTo(w.next[3]) + 1, `days till the Term ${w.next[0]} holidays`]];
+  return [];
+}
+const bandHTML = (w, stats, extra = '') => { const n = new Date(); return `<section class="band"><div><p class="hclk" id="hClock">${n.toLocaleTimeString('en-AU', {hour: 'numeric', minute: '2-digit'})}</p><p class="date">${n.toLocaleDateString('en-AU', {weekday: 'long', day: 'numeric', month: 'long', year: 'numeric'})}</p><p class="term">${esc(termLabel())}</p></div>${stats ? `<dl>${stats.map(([v, k]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>` : ''}${extra}</section>`; };
 const resHTML = () => `<section class="card res"><div class="ch"><h2>Maths lessons and resources</h2></div><p class="muted">Ready-to-teach lessons for Years 7 to 10 with worked examples, worksheets, the teaching board and the calculator.</p><div class="acts">${[7, 8, 9, 10].map(n => `<button data-year="${n}">Year ${n} lessons</button>`).join('')}<button data-hx="syl">NESA syllabus and new lesson</button></div></section>`;
 function weekHTML(pw) {
   const h = hub(), used = {}, per = h.periods.map((p, i) => [p, i]).filter(([p]) => !p[3]);

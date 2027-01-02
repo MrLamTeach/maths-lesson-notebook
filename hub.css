@@ -133,3 +133,8 @@ button.hst{min-height:36px}.hst.s2,.hst.s3{border-color:var(--blue);color:var(--
 #side .syy[aria-expanded=true]{background:#ffffff1a}
 #side .syyd{padding:2px 0 6px 10px}
 #side .sfa.none{opacity:.6}
+.band .bl{flex:1 1 100%;border-top:1.5px dashed var(--rule);padding-top:14px}
+.band .bl>p{font-size:14px;font-weight:600;color:var(--soft);margin-bottom:8px}
+.band .bl ul{list-style:none;padding:0;margin:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:6px 20px}
+.band .bl li{display:flex;align-items:baseline;gap:8px;margin:0;font-size:15px}.band .bl time{font-variant-numeric:tabular-nums;color:var(--soft);font-size:14px;flex:none;width:44px}
+.band .bl .lk{font-weight:500}
