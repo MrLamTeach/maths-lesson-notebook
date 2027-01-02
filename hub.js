@@ -1,7 +1,7 @@
 /* Lam's Education teacher hub: My day, timetable, curriculum map, assessments, coverage, classes, marks and reports.
    The Maths lessons, worksheets and teaching board stay as they are, one step away under "Lessons and resources". */
 (() => {
-const HV = ['day', 'tt', 'map', 'exams', 'cover', 'classes', 'marks'];
+const HV = ['day', 'tt', 'map', 'exams', 'cover', 'classes', 'marks', 'mine'];
 const NAV = [['Today', [['day', 'My day']]], ['Plan', [['tt', 'Timetable'], ['map', 'Curriculum map'], ['exams', 'Assessments'], ['cover', 'Coverage']]], ['Teach', [['classes', 'Classes'], ['marks', 'Marks and reports']]]];
 const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'];
 const PAL = [['#f8d7de', '#8f2743'], ['#d6e4fa', '#24508f'], ['#d5eedc', '#276640'], ['#f8e6c2', '#7d520c'], ['#e4dbf6', '#553891'], ['#f7dccb', '#8b421d']];
@@ -83,7 +83,7 @@ side = function () {
   if (!HV.includes(ui.view)) { oldSide(); const sb = $('#side [data-go=syllabus]'); if (sb) sb.outerHTML = sylHTML(); $('#side .brand')?.insertAdjacentHTML('afterend', '<button class="hback" data-hub="day">← Back to my teacher hub</button><p class="hsec">Maths lessons and resources</p>'); return; }
   const keepY = $('#side').scrollTop, y = pf.year;
   $('#side').innerHTML = `<b class="brand">Lam’s Education</b><p class="hsub">Teacher hub</p>${NAV.map(([g, it]) => `<p class="hg">${g}</p>${it.map(([k, n]) => `<button data-hub="${k}" ${ui.view === k ? 'aria-current="page"' : ''}>${n}</button>`).join('')}`).join('')}
-  <p class="hg">Lessons and resources</p><div class="yrs">${[7, 8, 9, 10].map(n => `<button data-y="${n}" aria-pressed="false">Year ${n}</button>`).join('')}</div>${sylHTML()}<button data-go="design">Lesson design</button>
+  <p class="hg">Lessons and resources</p><button data-hub="mine" ${ui.view === 'mine' ? 'aria-current="page"' : ''}>My lessons${customs().length ? ` <small class="cnt">${customs().length}</small>` : ''}</button><div class="yrs">${[7, 8, 9, 10].map(n => `<button data-y="${n}" aria-pressed="false">Year ${n}</button>`).join('')}</div>${sylHTML()}<button data-go="design">Lesson design</button>
   <p class="status">${esc(status)}</p><p class="bk"><button class="lk" id="bkSave">Save a backup</button> <label class="lk">Load a backup<input type="file" id="bkLoad" accept=".json,application/json"></label></p>`;
   $('#side').scrollTop = keepY;
 };
@@ -231,6 +231,21 @@ PAGES.marks = () => {
   <section class="card"><div class="ch"><h2>Report comments</h2><div class="acts"><button class="hsm" data-hx="draftall" data-a="${c.id}">Draft empty comments</button><button class="hsm" data-hx="copyall" data-a="${c.id}">Copy all comments</button></div></div><div class="rc">${st.map(s => `<div><p><b>No. ${s.no}</b> <span class="gd g${grade(s.avg)}">${grade(s.avg) || '–'}</span> <button class="lk in" data-hx="draft" data-c="${c.id}" data-a="${s.no}">Draft</button></p><textarea data-hk="com" data-c="${c.id}" data-a="${s.no}" aria-label="Comment for student ${s.no}" placeholder="Type a comment or tap Draft">${esc(m.com[s.no] || '')}</textarea></div>`).join('')}</div></section>` : `<div class="card empty"><h2>Add an assessment first</h2><p>Marks are entered against the assessments for ${esc(c.name)}.</p><button class="go" data-hx="goto" data-a="exams">Add an assessment</button></div>`}`);
 };
 
+/* ---------- my own lessons: list and delete ---------- */
+function delLesson(id) {
+  const name = plain(nameOf(id)) || 'Untitled lesson', h = hub();
+  put(id, null);
+  for (const cid in h.map) h.map[cid].forEach(r => { if (r.l === id) { r.l = ''; r.title = name; } });
+  const t = {...taught()}; if (t[id]) { delete t[id]; put('taught', t); }
+  save(); toast(`${name} deleted.`);
+}
+PAGES.mine = () => {
+  const L = customs().sort((a, b) => (store[b.id]?.t || 0) - (store[a.id]?.t || 0));
+  page('My lessons', 'Lessons you planned yourself or copied. Tap Delete twice to remove one. If it was in your curriculum map, that row keeps its title.', L.length ? `<section class="card"><ul class="mine">${L.map(l => { const it = SYL[l.st]?.items[l.i], when = store[l.id]?.t; return `<li><div><button class="lk" data-open="${esc(l.id)}">${fmt(l.t || 'Untitled lesson')}</button><small>${it ? `${esc(it[0])} · <code>${esc(it[1])}</code>` : ''}${when ? ` · changed ${new Date(when).toLocaleDateString('en-AU', {day: 'numeric', month: 'short', year: 'numeric'})}` : ''}</small></div><span class="pa"><button class="hsm" data-open="${esc(l.id)}">Open</button><button class="hsm del" data-hx="dellesson" data-a="${esc(l.id)}">Delete</button></span></li>`; }).join('')}</ul></section>` : `<div class="card empty"><h2>No lessons of your own yet</h2><p>Plan one from the syllabus, or open any lesson and choose Duplicate to make your own copy.</p><button class="go" data-hx="syl">NESA syllabus and new lesson</button></div>`);
+};
+const oldPlan = plan;
+plan = function () { oldPlan(); if (!String(ui.id).startsWith('my-') || !getDoc(ui.id)) return; const a = $('#main .head .acts'); if (a && !$('#delMine', a)) a.insertAdjacentHTML('beforeend', '<button id="delMine" class="del" data-hx="dellesson" data-a="' + esc(ui.id) + '">Delete lesson</button>'); };
+
 /* ---------- sample classes ---------- */
 function sample() {
   const h = hub(), add = [['7M2', 7, 27], ['8M1', 8, 29], ['9M3', 9, 25], ['10M1', 10, 24]].map(([name, y, n], i) => ({id: uid(), name, y, n, sp: 2, p: i}));
@@ -259,6 +274,7 @@ main.addEventListener('click', e => {
     case 'goto': return go(a);
     case 'view': ui.view = a; ui.edit = false; render(); return scrollTo(0, 0);
     case 'plan': ui.hc = a; return go('map');
+    case 'dellesson': return twice(b, () => { const here = ui.view === 'plan' && ui.id === a; delLesson(a); if (here) { ui.view = 'mine'; ui.edit = false; ui.id = 'y7-add-whole'; } render(); if (here) scrollTo(0, 0); });
     case 'syl': { ui.syl = true; side(); $('#side').classList.add('open'); const t = $('#side .sylt'); t?.scrollIntoView({block: 'start', behavior: 'smooth'}); $('#sylq')?.focus({preventScroll: true}); return; }
     case 'sample': sample(); return render();
     case 'pick': ui.hc = a; return redraw();
