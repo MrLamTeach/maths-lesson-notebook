@@ -9,6 +9,7 @@ const PAL = [['#f8d7de', '#8f2743'], ['#d6e4fa', '#24508f'], ['#d5eedc', '#27664
 const TERMS0 = [[1, '2027-01-25', '2027-02-03', '2027-04-09'], [2, '2027-04-26', '2027-04-29', '2027-07-02'], [3, '2027-07-19', '2027-07-20', '2027-09-24'], [4, '2027-10-11', '2027-10-11', '2027-12-17']];
 // NSW public holidays that fall on school days in 2027 term time: Good Friday, Easter Monday, King's Birthday
 const PH = ['2027-03-26', '2027-03-29', '2027-06-14'];
+const WHY = ['Event', 'Excursion', 'Assembly', 'Exam', 'Sport carnival', 'I’m away', 'Other'];
 const STEPS = ['Planned', 'Paper written', 'Printed', 'Sat', 'Marked', 'Returned'];
 const WEEK = 6048e5;
 const D = s => { const [y, m, d] = String(s).split('-').map(Number); return new Date(y, (m || 1) - 1, d || 1); };
@@ -21,7 +22,7 @@ const plain = s => String(s || '').replace(/[*{}^]/g, '').replace(/\s+/g, ' ').t
 const inSoon = n => n === 0 ? 'today' : n === 1 ? 'tomorrow' : n > 1 ? `in ${n} days` : n === -1 ? 'yesterday' : `${-n} days ago`;
 
 /* ---------- data ---------- */
-const DEF = () => ({classes: [], periods: [['Period 1', '08:50', '09:50'], ['Period 2', '09:50', '10:50'], ['Recess', '10:50', '11:10', 1], ['Period 3', '11:10', '12:10'], ['Period 4', '12:10', '13:10'], ['Lunch', '13:10', '13:50', 1], ['Period 5', '13:50', '14:50']], tt: {A: {}, B: {}}, terms: TERMS0, swap: false, map: {}, tasks: [], exams: [], marks: {}});
+const DEF = () => ({classes: [], periods: [['Period 1', '08:50', '09:50'], ['Period 2', '09:50', '10:50'], ['Recess', '10:50', '11:10', 1], ['Period 3', '11:10', '12:10'], ['Period 4', '12:10', '13:10'], ['Lunch', '13:10', '13:50', 1], ['Period 5', '13:50', '14:50']], tt: {A: {}, B: {}}, terms: TERMS0, swap: false, map: {}, tasks: [], exams: [], marks: {}, skips: {}});
 function hub() { let h = getDoc('hub'); if (!h || typeof h !== 'object') { h = DEF(); put('hub', h); } const d = DEF(); for (const k in d) if (h[k] == null) h[k] = d[k]; return h; }
 const save = () => put('hub', hub());
 const cls = id => hub().classes.find(c => c.id === id);
@@ -118,9 +119,9 @@ const pickCls = () => { const h = hub(); if (!cls(ui.hc)) ui.hc = h.classes[0]?.
 const wsBtns = (id, n) => id ? `<button class="hsm" data-hx="ws" data-a="${id}" data-k="student">Student PDF</button><button class="hsm" data-hx="ws" data-a="${id}" data-k="teacher">Teacher PDF</button>` : '';
 
 /* today's timetable for a class list; each class period gets the next planned lesson in turn */
-function dayPlan(dow, ab) {
+function dayPlan(dow, ab, date) {
   const h = hub(), used = {};
-  return h.periods.map((p, i) => { const cid = h.tt[ab]?.[`${dow}-${i}`], c = cls(cid); if (!c || p[3]) return {p, c: null, brk: !!p[3]}; const n = used[cid] = (used[cid] || 0) + 1; return {p, c, r: upcoming(cid)[n - 1]}; });
+  return h.periods.map((p, i) => { const cid = h.tt[ab]?.[`${dow}-${i}`], c = cls(cid); if (!c || p[3]) return {p, c: null, brk: !!p[3]}; const key = `${date}|${i}`; if (h.skips[key]) return {p, c, key, skip: h.skips[key]}; const n = used[cid] = (used[cid] || 0) + 1; return {p, c, key, r: upcoming(cid)[n - 1]}; });
 }
 function printList(pw, only) {
   if (!pw) return [];
@@ -138,13 +139,13 @@ PAGES.day = () => {
   if (!h.classes.length) return page('My day', '', bandHTML(w, countdowns(w)) + noClasses() + resHTML());
   let back = null;
   if (!todayOn) { let d = w.term ? new Date(day0(now).getTime() + 864e5) : w.next ? D(w.next[2]) : null; if (d && w.term) { for (let i = 0; i < 14; i++) { const x = when(d); if (x.term && x.on && (d.getDay() + 6) % 7 < 5) break; d = new Date(d.getTime() + 864e5); } } if (d) { const x = when(d); back = {d, dow: (d.getDay() + 6) % 7, ab: x.ab || (w.next ? abOf(firstWeek(w.next)) : 'A'), first: !w.term}; } }
-  const show = todayOn ? dayPlan(dow, w.ab) : back ? dayPlan(back.dow, back.ab) : [];
+  const showDate = todayOn ? iso(now) : back ? iso(back.d) : '', show = todayOn ? dayPlan(dow, w.ab, showDate) : back ? dayPlan(back.dow, back.ab, showDate) : [];
   const soon = h.exams.filter(x => daysTo(x.d) >= 0).sort((a, b) => D(a.d) - D(b.d)).slice(0, 4);
-  const L = printList(pw), tot = L.reduce((s, x) => s + x.n, 0), nClass = show.filter(x => x.c).length;
+  const L = printList(pw), tot = L.reduce((s, x) => s + x.n, 0), nClass = show.filter(x => x.c && !x.skip).length, nAll = show.filter(x => x.c).length, allSkip = nAll > 0 && nClass === 0;
   const cd = countdowns(w), teachL = show.filter(x => x.c);
-  page('My day', '', `${bandHTML(w, [...cd, [tot, 'copies to print this week'], [soon[0] ? Math.max(0, daysTo(soon[0].d)) : '–', soon[0] ? 'days till ' + plain(soon[0].name) : 'no assessments set']], teachL.length ? `<div class="bl"><p>${todayOn ? 'Teaching today' : back?.first ? 'Teaching on your first day back' : 'Teaching next school day'} · ${teachL.length} lesson${teachL.length > 1 ? 's' : ''}</p><ul>${teachL.map(x => `<li><time>${x.p[1]}</time>${chip(x.c)} ${x.r ? `<button class="lk in" data-open="${esc(x.r.l || '')}">${fmt(rowName(x.r))}</button>${x.r.done ? ' <span class="tk2">✓</span>' : ''}` : '<span class="muted">Nothing planned</span>'}</li>`).join('')}</ul></div>` : '')}
-  <div class="g2"><section class="card"><div class="ch"><h2>${todayOn ? 'Today’s lessons' : back ? `${back.first ? 'First day back' : 'Next school day'} · ${back.d.toLocaleDateString('en-AU', {weekday: 'long', day: 'numeric', month: 'long'})}` : 'Today'}</h2><button class="lk" data-hx="goto" data-a="tt">Timetable</button></div>
-  ${show.length && nClass ? `<ol class="les">${show.map(x => x.brk ? `<li class="brk"><time>${x.p[1]}</time><span>${esc(x.p[0])}</span></li>` : x.c ? `<li><time>${x.p[1]}<small>${x.p[2]}</small></time><div><p>${chip(x.c)} <small>${esc(x.p[0])}</small></p>${x.r ? `<p class="hlt"><button class="lk" data-open="${esc(x.r.l || '')}" ${x.r.l ? '' : 'disabled'}>${fmt(rowName(x.r))}</button></p><p class="la">${x.r.l ? `<button class="hsm go" data-hx="teach" data-a="${x.r.l}">Teach</button>` : ''}${wsBtns(x.r.l)}<span class="cp">${copiesOf(x.c)} copies</span>${x.r.done ? '<span class="tk2">✓ Taught</span>' : `<button class="hsm" data-hx="done" data-c="${x.c.id}" data-r="${x.r.id}">Mark taught</button>`}</p>` : `<p class="muted">Nothing planned. <button class="lk in" data-hx="plan" data-a="${x.c.id}">Plan this class</button></p>`}</div></li>` : `<li class="free"><time>${x.p[1]}</time><span>${esc(x.p[0])} · Free</span></li>`).join('')}</ol>` : `<p class="muted">${todayOn ? 'No classes on your timetable today.' : 'No classes today.'} ${nClass ? '' : '<button class="lk in" data-hx="goto" data-a="tt">Set up your timetable</button>'}</p>`}</section>
+  page('My day', '', `${bandHTML(w, [...cd, [tot, 'copies to print this week'], [soon[0] ? Math.max(0, daysTo(soon[0].d)) : '–', soon[0] ? 'days till ' + plain(soon[0].name) : 'no assessments set']], teachL.length ? `<div class="bl"><p>${todayOn ? 'Teaching today' : back?.first ? 'Teaching on your first day back' : 'Teaching next school day'} · ${nClass} lesson${nClass === 1 ? '' : 's'}${nAll > nClass ? ` · ${nAll - nClass} skipped` : ''}</p><ul>${teachL.map(x => `<li><time>${x.p[1]}</time>${chip(x.c)} ${x.skip ? `<span class="muted">Skipped · ${esc(x.skip)}</span>` : x.r ? `<button class="lk in" data-open="${esc(x.r.l || '')}">${fmt(rowName(x.r))}</button>${x.r.done ? ' <span class="tk2">✓</span>' : ''}` : '<span class="muted">Nothing planned</span>'}</li>`).join('')}</ul></div>` : '')}
+  <div class="g2"><section class="card"><div class="ch"><h2>${todayOn ? 'Today’s lessons' : back ? `${back.first ? 'First day back' : 'Next school day'} · ${back.d.toLocaleDateString('en-AU', {weekday: 'long', day: 'numeric', month: 'long'})}` : 'Today'}</h2><span class="pa">${nAll ? `<button class="hsm" data-hx="${allSkip ? 'unskipday' : 'skipday'}" data-a="${showDate}">${allSkip ? 'Undo skipped day' : 'Skip the whole day'}</button>` : ''}<button class="lk" data-hx="goto" data-a="tt">Timetable</button></span></div>
+  ${show.length && nAll ? `<ol class="les">${show.map(x => x.brk ? `<li class="brk"><time>${x.p[1]}</time><span>${esc(x.p[0])}</span></li>` : x.skip ? `<li class="skp"><time>${x.p[1]}<small>${x.p[2]}</small></time><div><p>${chip(x.c)} <small>${esc(x.p[0])}</small></p><p class="la"><span class="skt">Skipped</span><select class="hsel" data-hk="skipwhy" data-a="${x.key}" aria-label="Why this lesson is skipped">${WHY.map(y => `<option ${y === x.skip ? 'selected' : ''}>${esc(y)}</option>`).join('')}</select><button class="hsm" data-hx="unskip" data-a="${x.key}">Undo</button></p><p class="muted sm2">This class’s lesson moves to its next period.</p></div></li>` : x.c ? `<li><time>${x.p[1]}<small>${x.p[2]}</small></time><div><p>${chip(x.c)} <small>${esc(x.p[0])}</small></p>${x.r ? `<p class="hlt"><button class="lk" data-open="${esc(x.r.l || '')}" ${x.r.l ? '' : 'disabled'}>${fmt(rowName(x.r))}</button></p><p class="la">${x.r.l ? `<button class="hsm go" data-hx="teach" data-a="${x.r.l}">Teach</button>` : ''}${wsBtns(x.r.l)}<span class="cp">${copiesOf(x.c)} copies</span>${x.r.done ? '<span class="tk2">✓ Taught</span>' : `<button class="hsm" data-hx="done" data-c="${x.c.id}" data-r="${x.r.id}">Mark taught</button><button class="hsm" data-hx="skip" data-a="${x.key}" title="No lesson this period, for example an event">Skip</button>`}</p>` : `<p class="muted">Nothing planned. <button class="lk in" data-hx="plan" data-a="${x.c.id}">Plan this class</button> · <button class="lk in" data-hx="skip" data-a="${x.key}">Skip</button></p>`}</div></li>` : `<li class="free"><time>${x.p[1]}</time><span>${esc(x.p[0])} · Free</span></li>`).join('')}</ol>` : `<p class="muted">${todayOn ? 'No classes on your timetable today.' : 'No classes today.'} ${nAll ? '' : '<button class="lk in" data-hx="goto" data-a="tt">Set up your timetable</button>'}</p>`}</section>
   <div class="col"><section class="card"><h2>To do</h2><ul class="todo">${h.tasks.map(t => `<li${t.done ? ' class="dn"' : ''}><input type="checkbox" data-hk="task" data-a="${t.id}" aria-label="Done: ${esc(t.t)}" ${t.done ? 'checked' : ''}><span>${esc(t.t)}</span><button class="hdel" data-hx="deltask" data-a="${t.id}" aria-label="Remove task">×</button></li>`).join('')}</ul><form class="add" data-hf="task"><input name="t" placeholder="Add a task" aria-label="Add a task" autocomplete="off"><button class="go" aria-label="Add task">+</button></form>${h.tasks.some(t => t.done) ? '<button class="lk" data-hx="cleartasks">Clear finished tasks</button>' : ''}</section>
   <section class="card"><div class="ch"><h2>Coming up</h2><button class="lk" data-hx="goto" data-a="exams">All dates</button></div>${soon.length ? `<ul class="cu">${soon.map(x => `<li><span class="dt"><b>${D(x.d).getDate()}</b>${D(x.d).toLocaleDateString('en-AU', {month: 'short'})}</span><span><b>${esc(x.name)}</b><small>${x.c === 'all' ? 'All classes' : esc(cls(x.c)?.name || '')} · ${inSoon(daysTo(x.d))}${x.kind === 'date' ? '' : ' · ' + STEPS[x.s || 0]}</small></span></li>`).join('')}</ul>` : '<p class="muted">No dates yet.</p>'}</section></div></div>
   <section class="card"><div class="ch"><h2>This week</h2>${pw ? `<span class="muted">Term ${pw.term}, Week ${pw.week} · Week ${pw.ab}</span>` : ''}</div>${pw ? weekHTML(pw) : ''}</section>
@@ -295,6 +296,10 @@ main.addEventListener('click', e => {
     case 'teach': ui.id = a; ui.view = 'plan'; render(); return teach();
     case 'ws': return makeSheetPDF(LL(a), d.k, b);
     case 'done': { const r = row(d.c, d.r); if (r) { r.done = true; r.dd = iso(new Date()); if (r.l) setTaught(r.l, true); save(); toast('Marked as taught.'); } return redraw(); }
+    case 'skip': h.skips[a] = 'Event'; save(); toast('Lesson skipped. It moves to this class’s next period.'); return redraw();
+    case 'unskip': delete h.skips[a]; save(); return redraw();
+    case 'skipday': { const dd = D(a), w2 = when(dd), dow2 = (dd.getDay() + 6) % 7; dayPlan(dow2, w2.ab || abOf(1), a).filter(x => x.c).forEach(x => { h.skips[x.key] = h.skips[x.key] || 'Event'; }); save(); toast('Whole day skipped. Lessons move to each class’s next period.'); return redraw(); }
+    case 'unskipday': Object.keys(h.skips).forEach(k => { if (k.startsWith(a + '|')) delete h.skips[k]; }); save(); return redraw();
     case 'fill': { const c = cls(a); if (rowsOf(a).length) return twice(b, () => { fillMap(c); redraw(); toast(`Map rebuilt from the Year ${c.y} lessons.`); }); fillMap(c); return redraw(); }
     case 'addrow': { const pw = planWeek() || {term: 1, week: 2}; rowsOf(a).push({id: uid(), t: pw.term, w: pw.week, l: '', title: '', code: ''}); save(); return redraw(); }
     case 'delrow': h.map[d.c] = rowsOf(d.c).filter(r => r.id !== d.r); save(); return redraw();
@@ -323,6 +328,7 @@ const field = (e, live) => {
   const typed = {cname: 1, cn: 1, csp: 1, pname: 1, rtitle: 1, rcode: 1, mark: 1, out: 1, com: 1};
   if (live ? !typed[k] : typed[k]) return;
   switch (k) {
+    case 'skipwhy': h.skips[a] = val; save(); return redraw();
     case 'task': { const x = h.tasks.find(x => x.id === a); x.done = val; save(); return redraw(); }
     case 'printed': r.pr = val; return save();
     case 'slot': { const [w, s] = a.split('|'); if (val) h.tt[w][s] = val; else delete h.tt[w][s]; save(); return redraw(); }

@@ -149,3 +149,5 @@ button.del{color:var(--red);border-color:color-mix(in srgb,var(--red) 45%,var(--
 .band .bl li{align-items:flex-start}.band .bl li>.cc{margin-top:1px}.band .bl time{padding-top:1px}
 .band dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));flex:1 1 520px}.band dl div{min-width:0}
 .band dl div{display:flex;flex-direction:column;justify-content:space-between;gap:4px}
+.les .skp time{color:var(--soft)}.les .skt{font-size:14px;font-weight:600;color:var(--red)}.les .hsel{height:36px;width:auto;font-size:14px;padding:0 8px}.les .sm2{font-size:13px;margin-top:4px}
+.les .skp .cc{opacity:.7}
