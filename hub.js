@@ -64,18 +64,18 @@ function fillMap(c) {
 /* the lessons a class has still to be taught, earliest first, so a class that falls behind picks up where it stopped */
 function upcoming(cid) { const td = iso(new Date()); return sortRows([...rowsOf(cid)]).filter(r => !r.done || r.dd === td); }
 
-/* ---------- NESA syllabus drop-down in the sidebar ---------- */
-function sylBody() {
+/* ---------- Plan a new lesson: pick a year, then a NESA outcome ---------- */
+function pickBody() {
   const f = (ui.sylq || '').toLowerCase().trim(), all = Object.values(ENTRY);
   const out = [7, 8, 9, 10].map(y => {
-    const groups = (y < 9 ? ['s4'] : ['s5', 'p5']).map(k => [k, SYL[k].items.map((x, i) => [x, i]).filter(([x]) => !f || x.join(' ').toLowerCase().includes(f)).map(p => [...p, all.some(l => l.y === y && BANKS[l.c]?.code === p[0][1])]).sort((a, b) => b[2] - a[2])]).filter(g => g[1].length);
+    const groups = (y < 9 ? ['s4'] : ['s5', 'p5']).map(k => [k, SYL[k].items.map((x, i) => [x, i]).filter(([x]) => !f || x.join(' ').toLowerCase().includes(f))]).filter(g => g[1].length);
     if (!groups.length) return '';
-    const open = f ? true : ui.syy === y, n = all.filter(l => l.y === y).length;
-    return `<button class="syy" data-syy="${y}" aria-expanded="${open}"><span>Year ${y}<small>${y < 9 ? 'Stage 4' : 'Stage 5'} · ${n} lessons</small></span><i aria-hidden="true">${open ? '−' : '+'}</i></button>${open ? `<div class="syyd">${groups.map(([k, it]) => `${k === 'p5' ? `<p class="syst">${esc(SYL[k].name)} <small>${esc(SYL[k].sub)}</small></p>` : ''}${it.map(([x, i]) => { const key = `${y}:${k}:${i}`, op = ui.sfa === key, have = all.filter(l => l.y === y && BANKS[l.c]?.code === x[1]); return `<button class="sfa${have.length ? '' : ' none'}" data-sfa="${key}" aria-expanded="${op}"><span>${esc(x[0])}<small>${esc(x[1])}${have.length ? ` · ${have.length} lesson${have.length > 1 ? 's' : ''}` : ''}</small></span><i aria-hidden="true">${op ? '−' : '+'}</i></button>${op ? `<div class="sfd"><p>${esc(x[2])}</p><button class="snew" data-snew="${k}:${i}">+ Plan a new lesson</button>${have.map(l => `<button data-id="${esc(l.id)}">${fmt(nameOf(l.id))}</button>`).join('') || '<p>No ready lessons for this year yet.</p>'}</div>` : ''}`; }).join('')}`).join('')}</div>` : ''}`;
+    const open = f ? true : ui.syy === y;
+    return `<button class="syy" data-syy="${y}" aria-expanded="${open}"><span>Year ${y}<small>${y < 9 ? 'Stage 4' : 'Stage 5 core and paths'}</small></span><i aria-hidden="true">${open ? '−' : '+'}</i></button>${open ? `<div class="syyd">${groups.map(([k, it]) => `${k === 'p5' ? `<p class="syst">${esc(SYL[k].name)} <small>${esc(SYL[k].sub)}</small></p>` : ''}${it.map(([x, i]) => { const n = all.filter(l => l.y === y && BANKS[l.c]?.code === x[1]).length; return `<button class="sfa" data-snew="${k}:${i}" title="${esc(x[2])}"><span>${esc(x[0])}<small>${esc(x[1])}${n ? ` · ${n} ready lesson${n > 1 ? 's' : ''}` : ''}</small></span><i aria-hidden="true">+</i></button>`; }).join('')}`).join('')}</div>` : ''}`;
   }).join('');
   return out || '<p class="status">Nothing matches that search.</p>';
 }
-const sylHTML = () => `<button class="tp sylt" data-syl aria-expanded="${!!ui.syl}"><span>NESA syllabus and new lesson</span><small aria-hidden="true">${ui.syl ? '▴' : '▾'}</small></button>${ui.syl ? `<div class="syd"><input id="sylq" type="search" placeholder="Search focus area or code" aria-label="Search the syllabus" value="${esc(ui.sylq || '')}"><div id="sylb">${sylBody()}</div><p class="small syn">Codes follow the NESA Mathematics K–10 Syllabus (2022).</p></div>` : ''}`;
+const pickHTML = () => `<button class="snew pick" data-pick aria-expanded="${!!ui.pick}">+ Plan a new lesson</button>${ui.pick ? `<div class="syd"><p class="syn">Pick the year, then the outcome the lesson teaches.</p><input id="sylq" type="search" placeholder="Search outcome or code" aria-label="Search outcomes" value="${esc(ui.sylq || '')}"><div id="sylb">${pickBody()}</div></div>` : ''}`;
 
 /* ---------- sidebar ---------- */
 const oldRender = render;
@@ -84,8 +84,8 @@ side = function () {
   if (ui.view === 'plan' && ui.lyAuto !== ui.id) { ui.lyAuto = ui.id; const y = yearOf(ui.id); if (y) ui.ly = y; }
   $('#side').innerHTML = `<b class="brand">Lam’s Education</b><p class="hsub">Teacher hub</p>${NAV.map(([g, it]) => `<p class="hg">${g}</p>${it.map(([k, n]) => `<button data-hub="${k}" ${ui.view === k ? 'aria-current="page"' : ''}>${n}</button>`).join('')}`).join('')}
   <p class="hg">Lessons and resources</p><input id="hsq" type="search" placeholder="Search all lessons" aria-label="Search all lessons" value="${esc(ui.q)}"><div id="hsl">${lessonTree()}</div>
-  <button class="tp" data-mine aria-expanded="${!!ui.mineOpen}"><span>My lessons</span><small>${L.length}</small></button>${ui.mineOpen ? `<div class="lyd">${L.map(l => row(l.id)).join('') || '<p class="status">None yet. Plan one from the syllabus below.</p>'}<button class="lk lkm" data-hub="mine">Manage or delete my lessons</button></div>` : ''}
-  ${sylHTML()}<button data-go="design" ${ui.view === 'design' ? 'aria-current="page"' : ''}>Lesson design</button>
+  <button class="tp" data-mine aria-expanded="${!!ui.mineOpen}"><span>My lessons</span><small>${L.length}</small></button>${ui.mineOpen ? `<div class="lyd">${pickHTML()}${L.map(l => row(l.id)).join('')}${L.length ? '<button class="lk lkm" data-hub="mine">Manage or delete my lessons</button>' : ''}</div>` : ''}
+  <button data-go="design" ${ui.view === 'design' ? 'aria-current="page"' : ''}>Lesson design</button>
   <p class="status">${esc(status)}</p><p class="bk"><button class="lk" id="bkSave">Save a backup</button> <label class="lk">Load a backup<input type="file" id="bkLoad" accept=".json,application/json"></label></p>`;
   $('#side').scrollTop = keepY;
 };
@@ -97,16 +97,15 @@ function lessonTree() {
     return `<button class="tp ly" data-ly="${y}" aria-expanded="${open}"><span>Year ${y}</span><small>${done ? done + ' of ' : ''}${ids.length}</small></button>${open ? `<div class="lyd">${sideList(y, ids, [])}<button class="lk lkm" data-y="${y}">Year ${y} overview and ticks</button></div>` : ''}`; }).join('');
 }
 $('#side').addEventListener('click', e => {
-  const b = e.target.closest('[data-hub],[data-syl],[data-syy],[data-sfa],[data-snew],[data-ly],[data-mine]'); if (!b) return; e.stopPropagation(); const d = b.dataset;
+  const b = e.target.closest('[data-hub],[data-pick],[data-syy],[data-snew],[data-ly],[data-mine]'); if (!b) return; e.stopPropagation(); const d = b.dataset;
   if (d.hub) return go(d.hub);
   if (d.ly) { const y = +d.ly; ui.ly = ui.ly === y ? 0 : y; if (ui.ly) { pf.year = y; pf.top = -1; savePrefs(); } side(); return $(`#side [data-ly="${y}"]`)?.scrollIntoView({block: 'nearest'}); }
   if ('mine' in d) { ui.mineOpen = !ui.mineOpen; return side(); }
-  if ('syl' in d) { ui.syl = !ui.syl; if (ui.syl && !ui.syy) ui.syy = 0; return side(); }
-  if (d.syy) { const y = +d.syy; ui.syy = ui.syy === y ? 0 : y; ui.sfa = ''; side(); return $(`#side [data-syy="${y}"]`)?.scrollIntoView({block: 'nearest'}); }
-  if (d.sfa) { ui.sfa = ui.sfa === d.sfa ? '' : d.sfa; side(); return $(`#side [data-sfa="${d.sfa}"]`)?.scrollIntoView({block: 'nearest'}); }
-  if (d.snew) { const [st, i] = d.snew.split(':'), l = blank(newId(), st, +i); put(l.id, l); ui.id = l.id; ui.view = 'plan'; ui.edit = true; closeMenu(); render(); scrollTo(0, 0); toast('New lesson started from the syllabus. Fill in each part, then close the editor.'); }
+  if ('pick' in d) { ui.pick = !ui.pick; return side(); }
+  if (d.syy) { const y = +d.syy; ui.syy = ui.syy === y ? 0 : y; side(); return $(`#side [data-syy="${y}"]`)?.scrollIntoView({block: 'nearest'}); }
+  if (d.snew) { const [st, i] = d.snew.split(':'), l = blank(newId(), st, +i); put(l.id, l); ui.id = l.id; ui.view = 'plan'; ui.edit = true; closeMenu(); render(); scrollTo(0, 0); ui.pick = false; ui.mineOpen = true; toast('New lesson started. Fill in each part, then close the editor.'); }
 }, true);
-$('#side').addEventListener('input', e => { if (e.target.id === 'hsq') { ui.q = e.target.value; $('#hsl').innerHTML = lessonTree(); return; } if (e.target.id !== 'sylq') return; ui.sylq = e.target.value; ui.sfa = ''; $('#sylb').innerHTML = sylBody(); });
+$('#side').addEventListener('input', e => { if (e.target.id === 'hsq') { ui.q = e.target.value; $('#hsl').innerHTML = lessonTree(); return; } if (e.target.id !== 'sylq') return; ui.sylq = e.target.value; $('#sylb').innerHTML = pickBody(); });
 function go(v) { ui.view = v; ui.edit = false; closeMenu(); render(); scrollTo(0, 0); }
 
 render = function () { if (!HV.includes(ui.view)) return oldRender(); side(); PAGES[ui.view](); };
@@ -161,7 +160,7 @@ function countdowns(w) {
   return [];
 }
 const bandHTML = (w, stats, extra = '') => { const n = new Date(); return `<section class="band"><div><p class="hclk" id="hClock">${n.toLocaleTimeString('en-AU', {hour: 'numeric', minute: '2-digit'})}</p><p class="date">${n.toLocaleDateString('en-AU', {weekday: 'long', day: 'numeric', month: 'long', year: 'numeric'})}</p><p class="term">${esc(termLabel())}</p></div>${stats ? `<dl>${stats.map(([v, k]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>` : ''}${extra}</section>`; };
-const resHTML = () => `<section class="card res"><div class="ch"><h2>Maths lessons and resources</h2></div><p class="muted">Ready-to-teach lessons for Years 7 to 10 with worked examples, worksheets, the teaching board and the calculator. Pick a year to open its topics in the sidebar.</p><div class="acts">${[7, 8, 9, 10].map(n => `<button data-hx="ly" data-a="${n}">Year ${n} lessons</button>`).join('')}<button data-hx="syl">NESA syllabus and new lesson</button></div></section>`;
+const resHTML = () => `<section class="card res"><div class="ch"><h2>Maths lessons and resources</h2></div><p class="muted">Ready-to-teach lessons for Years 7 to 10 with worked examples, worksheets, the teaching board and the calculator. Pick a year to open its topics in the sidebar.</p><div class="acts">${[7, 8, 9, 10].map(n => `<button data-hx="ly" data-a="${n}">Year ${n} lessons</button>`).join('')}<button data-hx="newpick">+ Plan a new lesson</button></div></section>`;
 function weekHTML(pw) {
   const h = hub(), used = {}, per = h.periods.map((p, i) => [p, i]).filter(([p]) => !p[3]);
   return `<div class="wkg scroll"><table><thead><tr><th></th>${DAYS.map((d, i) => `<th>${d.slice(0, 3)} <small>${new Date(pw.mon.getTime() + i * 864e5).getDate()}</small></th>`).join('')}</tr></thead><tbody>${per.map(([p, i]) => `<tr><th>${esc(p[0])}<small>${p[1]}</small></th>${DAYS.map((_, d) => { const c = cls(h.tt[pw.ab]?.[`${d}-${i}`]); if (!c) return '<td></td>'; return `<td>${chip(c)}</td>`; }).join('')}</tr>`).join('')}</tbody></table></div>${(() => { const out = h.classes.map(c => { const rs = rowsOf(c.id).filter(r => r.t === pw.term && r.w === pw.week); return rs.length ? `<li>${chip(c)} ${rs.map(r => `<button class="lk in${r.done ? ' dn' : ''}" data-open="${esc(r.l || '')}">${fmt(rowName(r))}</button>`).join(' · ')}</li>` : ''; }).join(''); return out ? `<ul class="wl">${out}</ul>` : ''; })()}`;
@@ -252,7 +251,7 @@ function delLesson(id) {
 }
 PAGES.mine = () => {
   const L = customs().sort((a, b) => (store[b.id]?.t || 0) - (store[a.id]?.t || 0));
-  page('My lessons', 'Lessons you planned yourself or copied. Tap Delete twice to remove one. If it was in your curriculum map, that row keeps its title.', L.length ? `<section class="card"><ul class="mine">${L.map(l => { const it = SYL[l.st]?.items[l.i], when = store[l.id]?.t; return `<li><div><button class="lk" data-open="${esc(l.id)}">${fmt(l.t || 'Untitled lesson')}</button><small>${it ? `${esc(it[0])} · <code>${esc(it[1])}</code>` : ''}${when ? ` · changed ${new Date(when).toLocaleDateString('en-AU', {day: 'numeric', month: 'short', year: 'numeric'})}` : ''}</small></div><span class="pa"><button class="hsm" data-open="${esc(l.id)}">Open</button><button class="hsm del" data-hx="dellesson" data-a="${esc(l.id)}">Delete</button></span></li>`; }).join('')}</ul></section>` : `<div class="card empty"><h2>No lessons of your own yet</h2><p>Plan one from the syllabus, or open any lesson and choose Duplicate to make your own copy.</p><button class="go" data-hx="syl">NESA syllabus and new lesson</button></div>`);
+  page('My lessons', 'Lessons you planned yourself or copied. Tap Delete twice to remove one. If it was in your curriculum map, that row keeps its title.', L.length ? `<div class="acts"><button class="go" data-hx="newpick">+ Plan a new lesson</button></div><section class="card"><ul class="mine">${L.map(l => { const it = SYL[l.st]?.items[l.i], when = store[l.id]?.t; return `<li><div><button class="lk" data-open="${esc(l.id)}">${fmt(l.t || 'Untitled lesson')}</button><small>${it ? `${esc(it[0])} · <code>${esc(it[1])}</code>` : ''}${when ? ` · changed ${new Date(when).toLocaleDateString('en-AU', {day: 'numeric', month: 'short', year: 'numeric'})}` : ''}</small></div><span class="pa"><button class="hsm" data-open="${esc(l.id)}">Open</button><button class="hsm del" data-hx="dellesson" data-a="${esc(l.id)}">Delete</button></span></li>`; }).join('')}</ul></section>` : `<div class="card empty"><h2>No lessons of your own yet</h2><p>Plan one from a NESA outcome, or open any lesson and choose Duplicate to make your own copy.</p><button class="go" data-hx="newpick">+ Plan a new lesson</button></div>`);
 };
 const oldPlan = plan;
 plan = function () { oldPlan(); if (!String(ui.id).startsWith('my-') || !getDoc(ui.id)) return; const a = $('#main .head .acts'); if (a && !$('#delMine', a)) a.insertAdjacentHTML('beforeend', '<button id="delMine" class="del" data-hx="dellesson" data-a="' + esc(ui.id) + '">Delete lesson</button>'); };
@@ -287,7 +286,7 @@ main.addEventListener('click', e => {
     case 'plan': ui.hc = a; return go('map');
     case 'dellesson': return twice(b, () => { const here = ui.view === 'plan' && ui.id === a; delLesson(a); if (here) { ui.view = 'mine'; ui.edit = false; ui.id = 'y7-add-whole'; } render(); if (here) scrollTo(0, 0); });
     case 'ly': { ui.ly = +a; pf.year = +a; pf.top = -1; savePrefs(); side(); $('#side').classList.add('open'); $(`#side [data-ly="${a}"]`)?.scrollIntoView({block: 'start', behavior: 'smooth'}); return; }
-    case 'syl': { ui.syl = true; side(); $('#side').classList.add('open'); const t = $('#side .sylt'); t?.scrollIntoView({block: 'start', behavior: 'smooth'}); $('#sylq')?.focus({preventScroll: true}); return; }
+    case 'newpick': { ui.mineOpen = true; ui.pick = true; side(); $('#side').classList.add('open'); $('#side .pick')?.scrollIntoView({block: 'start', behavior: 'smooth'}); $('#sylq')?.focus({preventScroll: true}); return; }
     case 'sample': sample(); return render();
     case 'pick': ui.hc = a; return redraw();
     case 'ab': ui.hab = a; return redraw();

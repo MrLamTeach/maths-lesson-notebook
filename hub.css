@@ -145,3 +145,4 @@ button.del{color:var(--red);border-color:color-mix(in srgb,var(--red) 45%,var(--
 #side #hsq{margin:6px 14px 6px;width:calc(100% - 28px)}
 #side .ly{font-weight:600}#side .lyd{padding:0 0 8px 8px;border-bottom:1px solid #ffffff26}
 #side .lkm{font-size:14px;padding:8px 18px;text-decoration:underline}
+#side .pick{display:block;width:calc(100% - 28px);margin:8px 14px;text-align:center;border:1.5px dashed currentColor;border-radius:8px;padding:8px 10px;font-weight:600}#side .pick[aria-expanded=true]{border-style:solid}
