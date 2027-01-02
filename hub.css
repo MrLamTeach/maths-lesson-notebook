@@ -142,3 +142,6 @@ button.hst{min-height:36px}.hst.s2,.hst.s3{border-color:var(--blue);color:var(--
 .mine{list-style:none;padding:0;margin:0}.mine li{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;padding:12px 0;border-bottom:1.5px solid var(--rule);margin:0}.mine li:last-child{border-bottom:0}
 .mine .lk{font-size:17px;font-weight:500;padding:0}.mine small{display:block;color:var(--soft);font-size:14px;margin-top:2px}
 button.del{color:var(--red);border-color:color-mix(in srgb,var(--red) 45%,var(--rule))}button.del:hover{border-color:var(--red)}
+#side #hsq{margin:6px 14px 6px;width:calc(100% - 28px)}
+#side .ly{font-weight:600}#side .lyd{padding:0 0 8px 8px;border-bottom:1px solid #ffffff26}
+#side .lkm{font-size:14px;padding:8px 18px;text-decoration:underline}
