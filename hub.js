@@ -62,17 +62,33 @@ function fillMap(c) {
 /* the lessons a class has still to be taught, earliest first, so a class that falls behind picks up where it stopped */
 function upcoming(cid) { const td = iso(new Date()); return sortRows([...rowsOf(cid)]).filter(r => !r.done || r.dd === td); }
 
+/* ---------- NESA syllabus drop-down in the sidebar ---------- */
+function sylBody() {
+  const f = (ui.sylq || '').toLowerCase().trim(), all = Object.values(ENTRY);
+  const out = Object.entries(SYL).map(([k, st]) => { const it = st.items.map((x, i) => [x, i]).filter(([x]) => !f || x.join(' ').toLowerCase().includes(f)); if (!it.length) return '';
+    return `<p class="syst">${esc(st.name)} <small>${esc(st.sub)}</small></p>${it.map(([x, i]) => { const key = k + ':' + i, open = ui.sfa === key, have = all.filter(l => BANKS[l.c]?.code === x[1]); return `<button class="sfa" data-sfa="${key}" aria-expanded="${open}"><span>${esc(x[0])}<small>${esc(x[1])}${have.length ? ` · ${have.length} lesson${have.length > 1 ? 's' : ''}` : ''}</small></span><i aria-hidden="true">${open ? '−' : '+'}</i></button>${open ? `<div class="sfd"><p>${esc(x[2])}</p><button class="snew" data-snew="${key}">+ Plan a new lesson</button>${have.map(l => `<button data-id="${esc(l.id)}">Year ${l.y}: ${fmt(nameOf(l.id))}</button>`).join('')}</div>` : ''}`; }).join('')}`; }).join('');
+  return out || '<p class="status">Nothing matches that search.</p>';
+}
+const sylHTML = () => `<button class="tp sylt" data-syl aria-expanded="${!!ui.syl}"><span>NESA syllabus and new lesson</span><small aria-hidden="true">${ui.syl ? '▴' : '▾'}</small></button>${ui.syl ? `<div class="syd"><input id="sylq" type="search" placeholder="Search focus area or code" aria-label="Search the syllabus" value="${esc(ui.sylq || '')}"><div id="sylb">${sylBody()}</div><p class="small syn">Codes follow the NESA Mathematics K–10 Syllabus (2022).</p></div>` : ''}`;
+
 /* ---------- sidebar ---------- */
 const oldSide = side, oldRender = render;
 side = function () {
-  if (!HV.includes(ui.view)) { oldSide(); $('#side .brand')?.insertAdjacentHTML('afterend', '<button class="hback" data-hub="day">← Back to my teacher hub</button><p class="hsec">Maths lessons and resources</p>'); return; }
+  if (!HV.includes(ui.view)) { oldSide(); const sb = $('#side [data-go=syllabus]'); if (sb) sb.outerHTML = sylHTML(); $('#side .brand')?.insertAdjacentHTML('afterend', '<button class="hback" data-hub="day">← Back to my teacher hub</button><p class="hsec">Maths lessons and resources</p>'); return; }
   const keepY = $('#side').scrollTop, y = pf.year;
   $('#side').innerHTML = `<b class="brand">Lam’s Education</b><p class="hsub">Teacher hub</p>${NAV.map(([g, it]) => `<p class="hg">${g}</p>${it.map(([k, n]) => `<button data-hub="${k}" ${ui.view === k ? 'aria-current="page"' : ''}>${n}</button>`).join('')}`).join('')}
-  <p class="hg">Lessons and resources</p><div class="yrs">${[7, 8, 9, 10].map(n => `<button data-y="${n}" aria-pressed="false">Year ${n}</button>`).join('')}</div><button data-go="syllabus">NESA syllabus and new lesson</button><button data-go="design">Lesson design</button>
+  <p class="hg">Lessons and resources</p><div class="yrs">${[7, 8, 9, 10].map(n => `<button data-y="${n}" aria-pressed="false">Year ${n}</button>`).join('')}</div>${sylHTML()}<button data-go="design">Lesson design</button>
   <p class="status">${esc(status)}</p><p class="bk"><button class="lk" id="bkSave">Save a backup</button> <label class="lk">Load a backup<input type="file" id="bkLoad" accept=".json,application/json"></label></p>`;
   $('#side').scrollTop = keepY;
 };
-$('#side').addEventListener('click', e => { const b = e.target.closest('[data-hub]'); if (!b) return; e.stopPropagation(); go(b.dataset.hub); }, true);
+$('#side').addEventListener('click', e => {
+  const b = e.target.closest('[data-hub],[data-syl],[data-sfa],[data-snew]'); if (!b) return; e.stopPropagation(); const d = b.dataset;
+  if (d.hub) return go(d.hub);
+  if ('syl' in d) { ui.syl = !ui.syl; return side(); }
+  if (d.sfa) { ui.sfa = ui.sfa === d.sfa ? '' : d.sfa; side(); return $(`#side [data-sfa="${d.sfa}"]`)?.scrollIntoView({block: 'nearest'}); }
+  if (d.snew) { const [st, i] = d.snew.split(':'), l = blank(newId(), st, +i); put(l.id, l); ui.id = l.id; ui.view = 'plan'; ui.edit = true; closeMenu(); render(); scrollTo(0, 0); toast('New lesson started from the syllabus. Fill in each part, then close the editor.'); }
+}, true);
+$('#side').addEventListener('input', e => { if (e.target.id !== 'sylq') return; ui.sylq = e.target.value; ui.sfa = ''; $('#sylb').innerHTML = sylBody(); });
 function go(v) { ui.view = v; ui.edit = false; closeMenu(); render(); scrollTo(0, 0); }
 
 render = function () { if (!HV.includes(ui.view)) return oldRender(); side(); PAGES[ui.view](); };
@@ -119,7 +135,7 @@ PAGES.day = () => {
   ${resHTML()}`);
 };
 const bandHTML = (w, stats) => { const n = new Date(); return `<section class="band"><div><p class="hclk" id="hClock">${n.toLocaleTimeString('en-AU', {hour: 'numeric', minute: '2-digit'})}</p><p class="date">${n.toLocaleDateString('en-AU', {weekday: 'long', day: 'numeric', month: 'long', year: 'numeric'})}</p><p class="term">${esc(termLabel())}</p></div>${stats ? `<dl>${stats.map(([v, k]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>` : ''}</section>`; };
-const resHTML = () => `<section class="card res"><div class="ch"><h2>Maths lessons and resources</h2></div><p class="muted">Ready-to-teach lessons for Years 7 to 10 with worked examples, worksheets, the teaching board and the calculator.</p><div class="acts">${[7, 8, 9, 10].map(n => `<button data-year="${n}">Year ${n} lessons</button>`).join('')}<button data-hx="view" data-a="syllabus">NESA syllabus</button></div></section>`;
+const resHTML = () => `<section class="card res"><div class="ch"><h2>Maths lessons and resources</h2></div><p class="muted">Ready-to-teach lessons for Years 7 to 10 with worked examples, worksheets, the teaching board and the calculator.</p><div class="acts">${[7, 8, 9, 10].map(n => `<button data-year="${n}">Year ${n} lessons</button>`).join('')}<button data-hx="syl">NESA syllabus and new lesson</button></div></section>`;
 function weekHTML(pw) {
   const h = hub(), used = {}, per = h.periods.map((p, i) => [p, i]).filter(([p]) => !p[3]);
   return `<div class="wkg scroll"><table><thead><tr><th></th>${DAYS.map((d, i) => `<th>${d.slice(0, 3)} <small>${new Date(pw.mon.getTime() + i * 864e5).getDate()}</small></th>`).join('')}</tr></thead><tbody>${per.map(([p, i]) => `<tr><th>${esc(p[0])}<small>${p[1]}</small></th>${DAYS.map((_, d) => { const c = cls(h.tt[pw.ab]?.[`${d}-${i}`]); if (!c) return '<td></td>'; return `<td>${chip(c)}</td>`; }).join('')}</tr>`).join('')}</tbody></table></div>${(() => { const out = h.classes.map(c => { const rs = rowsOf(c.id).filter(r => r.t === pw.term && r.w === pw.week); return rs.length ? `<li>${chip(c)} ${rs.map(r => `<button class="lk in${r.done ? ' dn' : ''}" data-open="${esc(r.l || '')}">${fmt(rowName(r))}</button>`).join(' · ')}</li>` : ''; }).join(''); return out ? `<ul class="wl">${out}</ul>` : ''; })()}`;
@@ -228,6 +244,7 @@ main.addEventListener('click', e => {
     case 'goto': return go(a);
     case 'view': ui.view = a; ui.edit = false; render(); return scrollTo(0, 0);
     case 'plan': ui.hc = a; return go('map');
+    case 'syl': { ui.syl = true; side(); $('#side').classList.add('open'); const t = $('#side .sylt'); t?.scrollIntoView({block: 'start', behavior: 'smooth'}); $('#sylq')?.focus({preventScroll: true}); return; }
     case 'sample': sample(); return render();
     case 'pick': ui.hc = a; return redraw();
     case 'ab': ui.hab = a; return redraw();

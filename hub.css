@@ -117,3 +117,14 @@ button.hst{min-height:36px}.hst.s2,.hst.s3{border-color:var(--blue);color:var(--
 @media(max-width:560px){.band{padding:20px 18px 20px 40px}.band::before{left:22px}.les li{grid-template-columns:56px 1fr}.hub .card{padding:16px}}
 .les .tk2{font-size:14px;font-weight:600;color:var(--blue)}
 @media(max-width:560px){.band dl{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));width:100%;gap:8px}.band dl div{min-width:0;padding:8px}.band dt{font-size:12px}.band dd{font-size:20px}}
+/* NESA syllabus drop-down in the sidebar */
+#side .sylt{margin-top:6px}
+#side .syd{padding:4px 0 10px;border-bottom:1px solid #ffffff26}
+#side .syd input{margin:8px 14px 6px}
+#side .syst{margin:12px 18px 4px;font-size:13px;font-weight:600;opacity:.8}#side .syst small{font-weight:400;display:block}
+#side .sfa{display:flex;justify-content:space-between;gap:10px;align-items:flex-start;font-size:15px;line-height:1.35;padding:8px 18px}
+#side .sfa small{display:block;font-size:12px;opacity:.75;margin-top:2px}#side .sfa i{font-style:normal;flex:none;opacity:.8}
+#side .sfa[aria-expanded=true]{background:#ffffff1a;font-weight:600}
+#side .sfd{padding:4px 0 8px 12px}#side .sfd p{font-size:13px;opacity:.8;padding:0 18px 4px 18px}
+#side .sfd button{font-size:14px;padding:6px 18px}#side .snew{font-weight:600}
+#side .syn{padding:8px 18px 0;font-size:12px;opacity:.7}
